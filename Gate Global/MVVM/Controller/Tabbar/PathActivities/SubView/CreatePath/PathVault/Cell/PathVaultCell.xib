@@ -19,36 +19,47 @@
                 <autoresizingMask key="autoresizingMask"/>
                 <subviews>
                     <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="con-001">
-                        <rect key="frame" x="16" y="2" width="361" height="46"/>
+                        <rect key="frame" x="0" y="2" width="393" height="46"/>
                         <subviews>
+                            <!-- Chevron -->
                             <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="252" verticalHuggingPriority="251" image="chevron.down" catalog="system" translatesAutoresizingMaskIntoConstraints="NO" id="chv-001">
-                                <rect key="frame" x="4" y="15" width="20" height="16"/>
+                                <rect key="frame" x="0" y="15" width="20" height="16"/>
                                 <color key="tintColor" red="0.33333333333333331" green="0.33333333333333331" blue="0.33333333333333331" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                                 <constraints>
                                     <constraint firstAttribute="width" constant="20" id="chvW-001"/>
                                     <constraint firstAttribute="height" constant="16" id="chvH-001"/>
                                 </constraints>
                             </imageView>
+                            <!-- Icon -->
                             <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="ico-001">
-                                <rect key="frame" x="28" y="11" width="24" height="24"/>
+                                <rect key="frame" x="24" y="11" width="24" height="24"/>
                                 <constraints>
                                     <constraint firstAttribute="width" constant="24" id="icoW-001"/>
                                     <constraint firstAttribute="height" constant="24" id="icoH-001"/>
                                 </constraints>
                             </imageView>
-                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Item Name" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="nam-001">
-                                <rect key="frame" x="60" y="13" width="100" height="20"/>
-                                <fontDescription key="fontDescription" type="system" weight="medium" pointSize="15"/>
-                                <nil key="textColor"/>
-                                <nil key="highlightedColor"/>
-                            </label>
-                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="252" verticalHuggingPriority="251" text="By Super" textAlignment="right" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="aut-001">
-                                <rect key="frame" x="200" y="15" width="54" height="16"/>
-                                <fontDescription key="fontDescription" type="system" pointSize="12"/>
-                                <color key="textColor" red="0.55686274509803924" green="0.55686274509803924" blue="0.57647058823529407" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
-                                <nil key="highlightedColor"/>
-                            </label>
-                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="dot-001">
+                            <!-- Vertical Stack for Name and Author -->
+                            <stackView opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="2" translatesAutoresizingMaskIntoConstraints="NO" id="stack-labels">
+                                <rect key="frame" x="52" y="8" width="200" height="30"/>
+                                <subviews>
+                                    <!-- Name Label -->
+                                    <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Item Name" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="nam-001">
+                                        <rect key="frame" x="0" y="0" width="200" height="18"/>
+                                        <fontDescription key="fontDescription" type="system" weight="medium" pointSize="14"/>
+                                        <nil key="textColor"/>
+                                        <nil key="highlightedColor"/>
+                                    </label>
+                                    <!-- Author Label (second line) -->
+                                    <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="By Super Admin • JPEG Image" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="aut-001">
+                                        <rect key="frame" x="0" y="20" width="200" height="14"/>
+                                        <fontDescription key="fontDescription" type="system" pointSize="11"/>
+                                        <color key="textColor" red="0.55686274509803924" green="0.55686274509803924" blue="0.57647058823529407" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                        <nil key="highlightedColor"/>
+                                    </label>
+                                </subviews>
+                            </stackView>
+                            <!-- Status Dot (hidden, kept for compatibility) -->
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="dot-001" hidden="YES">
                                 <rect key="frame" x="260" y="19" width="8" height="8"/>
                                 <color key="backgroundColor" systemColor="systemYellowColor"/>
                                 <constraints>
@@ -56,28 +67,59 @@
                                     <constraint firstAttribute="height" constant="8" id="dotH-001"/>
                                 </constraints>
                             </view>
-                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Folder" textAlignment="right" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="typ-001">
-                                <rect key="frame" x="274" y="15" width="40" height="16"/>
+                            <!-- Color Dot -->
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="colordot-001">
+                                <rect key="frame" x="300" y="19" width="8" height="8"/>
+                                <color key="backgroundColor" systemColor="systemGreenColor"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="8" id="colordotW-001"/>
+                                    <constraint firstAttribute="height" constant="8" id="colordotH-001"/>
+                                </constraints>
+                            </view>
+                            <!-- Type Label -->
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="252" verticalHuggingPriority="251" horizontalCompressionResistancePriority="751" text="Folder" textAlignment="right" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="typ-001">
+                                <rect key="frame" x="314" y="15" width="40" height="16"/>
                                 <fontDescription key="fontDescription" type="system" pointSize="12"/>
                                 <color key="textColor" red="0.33333333333333331" green="0.33333333333333331" blue="0.33333333333333331" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                                 <nil key="highlightedColor"/>
                             </label>
+                            <!-- More Button -->
+                            <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="more-001">
+                                <rect key="frame" x="359" y="10" width="30" height="26"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="30" id="moreW-001"/>
+                                    <constraint firstAttribute="height" constant="26" id="moreH-001"/>
+                                </constraints>
+                                <fontDescription key="fontDescription" type="system" pointSize="14"/>
+                                <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
+                                <state key="normal" image="ellipsis" catalog="system"/>
+                            </button>
                         </subviews>
                         <color key="backgroundColor" systemColor="systemBackgroundColor"/>
                         <constraints>
-                            <constraint firstItem="chv-001" firstAttribute="leading" secondItem="con-001" secondAttribute="leading" constant="4" id="c1"/>
+                            <!-- Chevron constraints -->
+                            <constraint firstItem="chv-001" firstAttribute="leading" secondItem="con-001" secondAttribute="leading" constant="0" id="c1"/>
                             <constraint firstItem="chv-001" firstAttribute="centerY" secondItem="con-001" secondAttribute="centerY" id="c2"/>
+                            <!-- Icon constraints -->
                             <constraint firstItem="ico-001" firstAttribute="leading" secondItem="chv-001" secondAttribute="trailing" constant="4" id="c3"/>
                             <constraint firstItem="ico-001" firstAttribute="centerY" secondItem="con-001" secondAttribute="centerY" id="c4"/>
-                            <constraint firstItem="nam-001" firstAttribute="leading" secondItem="ico-001" secondAttribute="trailing" constant="8" id="c5"/>
-                            <constraint firstItem="nam-001" firstAttribute="centerY" secondItem="con-001" secondAttribute="centerY" id="c6"/>
-                            <constraint firstAttribute="trailing" secondItem="typ-001" secondAttribute="trailing" constant="8" id="c7"/>
-                            <constraint firstItem="typ-001" firstAttribute="centerY" secondItem="con-001" secondAttribute="centerY" id="c8"/>
-                            <constraint firstItem="dot-001" firstAttribute="trailing" secondItem="typ-001" secondAttribute="leading" constant="-6" id="c9"/>
-                            <constraint firstItem="dot-001" firstAttribute="centerY" secondItem="con-001" secondAttribute="centerY" id="c10"/>
-                            <constraint firstItem="aut-001" firstAttribute="trailing" secondItem="dot-001" secondAttribute="leading" constant="-6" id="c11"/>
-                            <constraint firstItem="aut-001" firstAttribute="centerY" secondItem="con-001" secondAttribute="centerY" id="c12"/>
-                            <constraint firstItem="aut-001" firstAttribute="leading" relation="greaterThanOrEqual" secondItem="nam-001" secondAttribute="trailing" constant="8" id="c13"/>
+                            <!-- Stack (Name + Author) constraints -->
+                            <constraint firstItem="stack-labels" firstAttribute="leading" secondItem="ico-001" secondAttribute="trailing" constant="4" id="c5"/>
+                            <constraint firstItem="stack-labels" firstAttribute="centerY" secondItem="con-001" secondAttribute="centerY" id="c6"/>
+                            <!-- More button constraints (anchor to trailing) -->
+                            <constraint firstAttribute="trailing" secondItem="more-001" secondAttribute="trailing" constant="4" id="c-more-trail"/>
+                            <constraint firstItem="more-001" firstAttribute="centerY" secondItem="con-001" secondAttribute="centerY" id="c-more-center"/>
+                            <!-- Type label constraints (anchor to more button) -->
+                            <constraint firstItem="typ-001" firstAttribute="trailing" secondItem="more-001" secondAttribute="leading" constant="-4" id="c-typ-trail"/>
+                            <constraint firstItem="typ-001" firstAttribute="centerY" secondItem="con-001" secondAttribute="centerY" id="c-typ-center"/>
+                            <!-- Color dot constraints (anchor to type label) -->
+                            <constraint firstItem="colordot-001" firstAttribute="trailing" secondItem="typ-001" secondAttribute="leading" constant="-6" id="c-colordot-trail"/>
+                            <constraint firstItem="colordot-001" firstAttribute="centerY" secondItem="con-001" secondAttribute="centerY" id="c-colordot-center"/>
+                            <!-- Stack trailing to colorDot or more button -->
+                            <constraint firstItem="stack-labels" firstAttribute="trailing" relation="lessThanOrEqual" secondItem="colordot-001" secondAttribute="leading" constant="-8" id="c-stack-trail"/>
+                            <!-- Status dot (hidden) -->
+                            <constraint firstItem="dot-001" firstAttribute="trailing" secondItem="colordot-001" secondAttribute="leading" constant="-6" id="c-dot-trail"/>
+                            <constraint firstItem="dot-001" firstAttribute="centerY" secondItem="con-001" secondAttribute="centerY" id="c-dot-center"/>
                         </constraints>
                         <userDefinedRuntimeAttributes>
                             <userDefinedRuntimeAttribute type="number" keyPath="cornerRadius">
@@ -87,8 +129,8 @@
                     </view>
                 </subviews>
                 <constraints>
-                    <constraint firstItem="con-001" firstAttribute="leading" secondItem="H2p-sc-9uM" secondAttribute="leading" constant="16" id="lead-001"/>
-                    <constraint firstAttribute="trailing" secondItem="con-001" secondAttribute="trailing" constant="16" id="trail-001"/>
+                    <constraint firstItem="con-001" firstAttribute="leading" secondItem="H2p-sc-9uM" secondAttribute="leading" constant="0" id="lead-001"/>
+                    <constraint firstAttribute="trailing" secondItem="con-001" secondAttribute="trailing" constant="0" id="trail-001"/>
                     <constraint firstItem="con-001" firstAttribute="top" secondItem="H2p-sc-9uM" secondAttribute="top" constant="2" id="top-001"/>
                     <constraint firstAttribute="bottom" secondItem="con-001" secondAttribute="bottom" constant="2" id="bot-001"/>
                 </constraints>
@@ -104,14 +146,20 @@
                 <outlet property="leadingConstraint" destination="lead-001" id="conn-lead"/>
                 <outlet property="viewContainer" destination="con-001" id="conn-con"/>
                 <outlet property="viewStatusDot" destination="dot-001" id="conn-dot"/>
+                <outlet property="btnMore" destination="more-001" id="conn-more"/>
+                <outlet property="viewColorDot" destination="colordot-001" id="conn-colordot"/>
             </connections>
             <point key="canvasLocation" x="38" y="82"/>
         </tableViewCell>
     </objects>
     <resources>
         <image name="chevron.down" catalog="system" width="64" height="36"/>
+        <image name="ellipsis" catalog="system" width="64" height="17"/>
         <systemColor name="systemBackgroundColor">
             <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+        </systemColor>
+        <systemColor name="systemGreenColor">
+            <color red="0.20392156862745098" green="0.7803921568627451" blue="0.34901960784313724" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
         </systemColor>
         <systemColor name="systemYellowColor">
             <color red="1" green="0.80000000000000004" blue="0.0" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>

@@ -8,8 +8,35 @@
 import UIKit
 import UniformTypeIdentifiers
 
+// Protocol for passing attachment result back to CreatePathVC
+protocol AddAttachmentDelegate: AnyObject {
+    func didAddAttachment(result: AttachmentResult)
+}
+
+// Struct to hold attachment result data
+struct AttachmentResult {
+    var companyId: Int?
+    var companyName: String
+    var entityId: Int?
+    var entityName: String
+    var attachmentTypeId: Int
+    var attachmentTypeName: String
+    var documentName: String
+    var referenceNumber: String
+    var documentDate: String
+    var dueDate: String?
+    var expiryDate: String?
+    var statusId: Int?
+    var statusKey: String?
+    var colorTagId: Int?
+    var colorHex: String?
+    var fileURL: URL?
+    var fileName: String
+    var mimeType: String?
+}
+
 class AddAttachmentVC: UIViewController, UIImagePickerControllerDelegate, UINavigationControllerDelegate, UIDocumentPickerDelegate {
-    
+
     @IBOutlet weak var txtSelectType: UITextField!
     @IBOutlet weak var txtDocumentName: UITextField!
     @IBOutlet weak var txtReferenceNum: UITextField!
@@ -28,24 +55,43 @@ class AddAttachmentVC: UIViewController, UIImagePickerControllerDelegate, UINavi
     }
     @IBOutlet weak var lblColorTagPriority: UILabel!
     @IBOutlet weak var lblUploadDocument: UILabel!
-    
+
     @IBOutlet weak var txtCompany: UITextField!
     @IBOutlet weak var txtEntity: UITextField!
-    
-    
+
+    // Delegate for passing result back
+    weak var delegate: AddAttachmentDelegate?
+
+    // Context passed from CreatePathVC
+    var targetType: String = "path" // "path", "track", or "destination"
+    var targetId: Int = 0
+    var folderId: Int?
+
     var selectedIndex = 0
-    
+
+    // Selected item IDs
+    var selectedCompanyId: Int?
+    var selectedEntityId: Int?
+    var selectedTypeId: Int?
+    var selectedStatusId: Int?
+    var selectedStatusKey: String?
+    var selectedColorTagId: Int?
+    var selectedColorHex: String?
+
     var typeDropDown = DropDown()
     var statusDropDown = DropDown()
     var companyDropDown = DropDown()
     var entityDropDown = DropDown()
-    
+
     let documentDatePicker = UIDatePicker()
     let dueDatePicker = UIDatePicker()
     let expiryDatePicker = UIDatePicker()
-    
+
     var addAddtachmentVM = AddAttachmentVM()
     var isUploadDocument: Bool = false
+    var selectedFileURL: URL?
+    var selectedFileName: String = ""
+    var selectedMimeType: String?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -82,27 +128,27 @@ class AddAttachmentVC: UIViewController, UIImagePickerControllerDelegate, UINavi
     }
     
     func setupDropDowns() {
-        
+
         // Type Dropdown
-        
         var type: [String] = []
-        
         for obj in addAddtachmentVM.valueList {
             type.append(obj.name ?? "")
         }
-        
+
         typeDropDown.dataSource = type
         typeDropDown.direction = .bottom
         typeDropDown.anchorView = txtSelectType
-        
+
         typeDropDown.selectionAction = { [weak self] index, item in
-            self?.txtSelectType.text = item
+            guard let self = self else { return }
+            self.txtSelectType.text = item
+            if index < self.addAddtachmentVM.valueList.count {
+                self.selectedTypeId = self.addAddtachmentVM.valueList[index].id
+            }
         }
-        
+
         // Status Dropdown
-        
         var status: [String] = []
-        
         for obj in addAddtachmentVM.statusList {
             status.append(obj.label ?? "")
         }
@@ -110,37 +156,67 @@ class AddAttachmentVC: UIViewController, UIImagePickerControllerDelegate, UINavi
         statusDropDown.dataSource = status
         statusDropDown.direction = .bottom
         statusDropDown.anchorView = txtDocumentStatus
-        
+
         statusDropDown.selectionAction = { [weak self] index, item in
-            self?.txtDocumentStatus.text = item
+            guard let self = self else { return }
+            self.txtDocumentStatus.text = item
+            if index < self.addAddtachmentVM.statusList.count {
+                let statusItem = self.addAddtachmentVM.statusList[index]
+                self.selectedStatusId = statusItem.id
+                self.selectedStatusKey = statusItem.key
+            }
         }
-        
+
+        // Set default status (first item) like Android
+        if let firstStatus = addAddtachmentVM.statusList.first {
+            txtDocumentStatus.text = firstStatus.label ?? ""
+            selectedStatusId = firstStatus.id
+            selectedStatusKey = firstStatus.key
+        }
+
+        // Company Dropdown
         var companyList: [String] = []
-        
         for obj in addAddtachmentVM.companyList {
             companyList.append(obj.name ?? "")
         }
-        
+
         companyDropDown.dataSource = companyList
         companyDropDown.direction = .bottom
         companyDropDown.anchorView = txtCompany
-        
+
         companyDropDown.selectionAction = { [weak self] index, item in
-            self?.txtCompany.text = item
+            guard let self = self else { return }
+            self.txtCompany.text = item
+            if index < self.addAddtachmentVM.companyList.count {
+                self.selectedCompanyId = self.addAddtachmentVM.companyList[index].id
+            }
         }
-        
+
+        // Entity Dropdown
         var entityList: [String] = []
-        
         for obj in addAddtachmentVM.entityList {
             entityList.append(obj.name ?? "")
         }
-        
+
         entityDropDown.dataSource = entityList
         entityDropDown.direction = .bottom
         entityDropDown.anchorView = txtEntity
-        
+
         entityDropDown.selectionAction = { [weak self] index, item in
-            self?.txtEntity.text = item
+            guard let self = self else { return }
+            self.txtEntity.text = item
+            if index < self.addAddtachmentVM.entityList.count {
+                self.selectedEntityId = self.addAddtachmentVM.entityList[index].id
+            }
+        }
+
+        // Set default color tag (first item) like Android
+        if addAddtachmentVM.colorList.count > 0 {
+            selectedIndex = 0
+            let firstColor = addAddtachmentVM.colorList[0]
+            selectedColorTagId = firstColor.id
+            selectedColorHex = firstColor.hexCode
+            lblColorTagPriority.text = firstColor.label ?? ""
         }
     }
     
@@ -247,48 +323,95 @@ class AddAttachmentVC: UIViewController, UIImagePickerControllerDelegate, UINavi
     }
     
     @IBAction func tappedAddAttachment(_ sender: Any) {
-        guard let type = txtSelectType.text, !type.isEmpty else {
+        // Company is required (like Android)
+        guard let company = txtCompany.text, !company.isEmpty, selectedCompanyId != nil else {
+            self.setUpMakeToast(msg: "Please select company")
+            return
+        }
+
+        // Entity is required (like Android)
+        guard let entity = txtEntity.text, !entity.isEmpty, selectedEntityId != nil else {
+            self.setUpMakeToast(msg: "Please select entity")
+            return
+        }
+
+        // Type is required
+        guard let type = txtSelectType.text, !type.isEmpty, selectedTypeId != nil else {
             self.setUpMakeToast(msg: "Please select type")
             return
         }
-        
-        /*guard let name = txtDocumentName.text, !name.isEmpty else {
-            self.setUpMakeToast(msg: "Please enter document name")
-            return
-        }*/
-      
+
+        // Document date is required
         guard let documentDate = txtDocumentDate.text, !documentDate.isEmpty else {
             self.setUpMakeToast(msg: "Please select document date")
             return
         }
-        
-        
+
+        // Reference Number (ID) is required
         guard let referenceNumber = txtReferenceNum.text, !referenceNumber.isEmpty else {
-            self.setUpMakeToast(msg: "Please enter id")
+            self.setUpMakeToast(msg: "Please enter ID")
             return
         }
-        
-        
-        guard let dueDate = txtDueDate.text, !dueDate.isEmpty else {
-            self.setUpMakeToast(msg: "Please select due date")
-            return
-        }
-        
-        guard let expiryDate = txtExpiryDate.text, !expiryDate.isEmpty else {
-            self.setUpMakeToast(msg: "Please select expiry date")
-            return
-        }
-        
-        guard let status = txtDocumentStatus.text, !status.isEmpty else {
-            self.setUpMakeToast(msg: "Please select document status")
-            return
-        }
-        
-        guard isUploadDocument else {
+
+        // File is required
+        guard isUploadDocument, let fileURL = selectedFileURL else {
             self.setUpMakeToast(msg: "Please upload file")
             return
         }
-        
+
+        // Due Date is OPTIONAL (unlike before)
+        let dueDate = txtDueDate.text?.isEmpty == false ? txtDueDate.text : nil
+
+        // Expiry Date is OPTIONAL (unlike before)
+        let expiryDate = txtExpiryDate.text?.isEmpty == false ? txtExpiryDate.text : nil
+
+        // Document Name fallback to reference number if empty (like Android)
+        let documentName = txtDocumentName.text?.isEmpty == false ? txtDocumentName.text! : referenceNumber
+
+        // Convert date format from dd/MM/yyyy to yyyy-MM-dd for API
+        let isoDocumentDate = convertToISODate(documentDate)
+        let isoDueDate = dueDate != nil ? convertToISODate(dueDate!) : nil
+        let isoExpiryDate = expiryDate != nil ? convertToISODate(expiryDate!) : nil
+
+        // Create result object
+        let result = AttachmentResult(
+            companyId: selectedCompanyId,
+            companyName: company,
+            entityId: selectedEntityId,
+            entityName: entity,
+            attachmentTypeId: selectedTypeId ?? 0,
+            attachmentTypeName: type,
+            documentName: documentName,
+            referenceNumber: referenceNumber,
+            documentDate: isoDocumentDate,
+            dueDate: isoDueDate,
+            expiryDate: isoExpiryDate,
+            statusId: selectedStatusId,
+            statusKey: selectedStatusKey,
+            colorTagId: selectedColorTagId,
+            colorHex: selectedColorHex,
+            fileURL: fileURL,
+            fileName: selectedFileName,
+            mimeType: selectedMimeType
+        )
+
+        // Pass result back via delegate
+        delegate?.didAddAttachment(result: result)
+        navigationController?.popViewController(animated: true)
+    }
+
+    // Helper function to convert dd/MM/yyyy to yyyy-MM-dd
+    func convertToISODate(_ dateString: String) -> String {
+        let inputFormatter = DateFormatter()
+        inputFormatter.dateFormat = "dd/MM/yyyy"
+
+        let outputFormatter = DateFormatter()
+        outputFormatter.dateFormat = "yyyy-MM-dd"
+
+        if let date = inputFormatter.date(from: dateString) {
+            return outputFormatter.string(from: date)
+        }
+        return dateString
     }
     
 
@@ -339,20 +462,53 @@ extension AddAttachmentVC {
     
     func documentPicker(_ controller: UIDocumentPickerViewController,
                         didPickDocumentsAt urls: [URL]) {
-        
+
         guard let fileURL = urls.first else { return }
-        
-        // Hide upload text
-//        svFileText.isHidden = true
+
+        // Store file details
         isUploadDocument = true
-        lblUploadDocument.text = fileURL.lastPathComponent
-          
-        // Optional image preview
-//        if let image = UIImage(contentsOfFile: fileURL.path) {
-//            imgDocument.image = image
-//        }
-        
+        selectedFileURL = fileURL
+        selectedFileName = fileURL.lastPathComponent
+
+        // Get MIME type from file extension
+        selectedMimeType = getMimeType(for: fileURL)
+
+        // Update UI
+        lblUploadDocument.text = selectedFileName
+
         print("Selected File:", fileURL)
+        print("File Name:", selectedFileName)
+        print("MIME Type:", selectedMimeType ?? "unknown")
+    }
+
+    // Helper function to get MIME type from file URL
+    func getMimeType(for url: URL) -> String {
+        let pathExtension = url.pathExtension.lowercased()
+
+        switch pathExtension {
+        case "pdf":
+            return "application/pdf"
+        case "jpg", "jpeg":
+            return "image/jpeg"
+        case "png":
+            return "image/png"
+        case "gif":
+            return "image/gif"
+        case "doc":
+            return "application/msword"
+        case "docx":
+            return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        case "xls":
+            return "application/vnd.ms-excel"
+        case "xlsx":
+            return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        case "txt":
+            return "text/plain"
+        case "csv":
+            return "text/csv"
+        default:
+            return "application/octet-stream"
+        }
     }
     
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
@@ -378,12 +534,16 @@ extension AddAttachmentVC: UICollectionViewDelegate, UICollectionViewDataSource 
     
     func collectionView(_ collectionView: UICollectionView,
                         didSelectItemAt indexPath: IndexPath) {
-        
+
         let dicData = addAddtachmentVM.colorList[indexPath.row]
 
         selectedIndex = indexPath.row
         lblColorTagPriority.text = dicData.label ?? ""
-        
+
+        // Store selected color tag ID and hex
+        selectedColorTagId = dicData.id
+        selectedColorHex = dicData.hexCode
+
         collectionView.reloadData()
     }
     

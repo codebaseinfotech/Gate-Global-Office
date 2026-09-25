@@ -10,8 +10,9 @@ enum ActiveField {
 }
 
 import UIKit
+import SafariServices
 
-class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigationControllerDelegate, AddAttachmentDelegate {
 
     @IBOutlet weak var txtPathName: UITextField!
     @IBOutlet weak var txtPathType: UITextField!
@@ -55,6 +56,11 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
     var vaultRootItems: [PathVaultItem] = []
     private var vaultDisplayItems: [PathVaultItem] = []
 
+    // Folder navigation mode
+    var currentFolderPath: [PathVaultItem] = []
+    @IBOutlet weak var lblBreadcrumb: UILabel!
+    @IBOutlet weak var btnBreadcrumbBack: UIButton!
+
     var createPathVM = CreatePathVM()
     
     // MARK: - View Cycle
@@ -76,6 +82,10 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
         setupPopups()
         setupPathVault()
         setUpUser()
+    }
+
+    @IBAction func tappedBreadcrumbBack() {
+        exitFolderMode()
     }
     
     @objc func addMemberSuccess(_ notification: Notification) {
@@ -104,10 +114,10 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
         
         createPathVM.successPathDetails = {
             self.txtPathName.text = self.createPathVM.pathDetails?.name
-            
+
             self.svMainTrackName.isHidden = (self.createPathVM.pathDetails?.tracks?.count ?? 0) > 0 ? false : true
             self.viewAddTrackBtn.isHidden = (self.createPathVM.pathDetails?.tracks?.count ?? 0) > 0 ? true : false
-            
+
             let allData = Track(
                 id: 0,
                 name: "All",
@@ -121,7 +131,7 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
             )
 
             self.viewTrackNamePopUp.trackName = [allData] + (self.createPathVM.pathDetails?.tracks ?? [])
-            
+
             let allDestinations = Destination(
                 id: 0,
                 name: "All",
@@ -134,12 +144,15 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
             )
 
             let trackDetails = self.createPathVM.pathDetails?.tracks?.first(where: { $0.id == self.createPathVM.track_id })
-            
+
             self.viewDestinationPopUp.destination = [allDestinations] + (trackDetails?.destinations ?? [])
 
             self.svMainDestination.isHidden = (trackDetails?.destinations?.count ?? 0) > 0 ? false : true
             self.viewAddDestinationBtn.isHidden = (trackDetails?.destinations?.count ?? 0) > 0 ? true : false
-            
+
+            // Load vault data from API response
+            self.loadVaultFromPathDetails()
+
             self.collectionViewMembersList.reloadData()
         }
         createPathVM.failurePathDetails = { msg in
@@ -177,6 +190,51 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
             self.createPathVM.getPathDetails()
         }
         createPathVM.failureDeleteMember = { msg in
+            self.setUpMakeToast(msg: msg)
+        }
+
+        // Upload Attachment callbacks
+        createPathVM.successUploadAttachment = {
+            self.setUpMakeToast(msg: "Attachment uploaded successfully")
+            self.createPathVM.getPathDetails()
+        }
+        createPathVM.failureUploadAttachment = { msg in
+            self.setUpMakeToast(msg: msg)
+        }
+
+        // Create Folder callbacks
+        createPathVM.successCreateFolder = {
+            self.setUpMakeToast(msg: "Folder created successfully")
+            self.createPathVM.getPathDetails()
+        }
+        createPathVM.failureCreateFolder = { msg in
+            self.setUpMakeToast(msg: msg)
+        }
+
+        // Update Folder callbacks
+        createPathVM.successUpdateFolder = {
+            self.setUpMakeToast(msg: "Folder updated successfully")
+            self.createPathVM.getPathDetails()
+        }
+        createPathVM.failureUpdateFolder = { msg in
+            self.setUpMakeToast(msg: msg)
+        }
+
+        // Delete Folder callbacks
+        createPathVM.successDeleteFolder = {
+            self.setUpMakeToast(msg: "Folder deleted successfully")
+            self.createPathVM.getPathDetails()
+        }
+        createPathVM.failureDeleteFolder = { msg in
+            self.setUpMakeToast(msg: msg)
+        }
+
+        // Delete Attachment callbacks
+        createPathVM.successDeleteAttachment = {
+            self.setUpMakeToast(msg: "Attachment deleted successfully")
+            self.createPathVM.getPathDetails()
+        }
+        createPathVM.failureDeleteAttachment = { msg in
             self.setUpMakeToast(msg: msg)
         }
     }
@@ -255,9 +313,57 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
             setUpMakeToast(msg: "Please select path name")
             return
         }
-        
+
+        // Get current target (path, track, or destination)
+        guard let target = createPathVM.getCurrentTarget() else {
+            setUpMakeToast(msg: "Please select path name")
+            return
+        }
+
+        // Get current folder ID if inside a folder (folder navigation mode)
+        var folderId: Int? = nil
+        if let currentFolder = currentFolderPath.last {
+            folderId = Int(currentFolder.id.replacingOccurrences(of: "folder_", with: ""))
+        }
+
         let vc = AddAttachmentVC()
+        vc.delegate = self
+        vc.targetType = target.type
+        vc.targetId = target.id
+        vc.folderId = folderId
+
         navigationController?.pushViewController(vc, animated: true)
+    }
+
+    // MARK: - AddAttachmentDelegate
+    func didAddAttachment(result: AttachmentResult) {
+        guard let target = createPathVM.getCurrentTarget() else {
+            setUpMakeToast(msg: "No target selected")
+            return
+        }
+
+        guard let fileURL = result.fileURL else {
+            setUpMakeToast(msg: "No file selected")
+            return
+        }
+
+        createPathVM.uploadAttachment(
+            targetType: target.type,
+            targetId: target.id,
+            folderId: nil, // TODO: Pass current folder ID if in folder mode
+            companyId: result.companyId ?? 0,
+            entityId: result.entityId ?? 0,
+            attachmentTypeId: result.attachmentTypeId,
+            documentReferenceNumber: result.referenceNumber,
+            documentDate: result.documentDate,
+            dueDate: result.dueDate,
+            expiryDate: result.expiryDate,
+            colorTagId: result.colorTagId,
+            documentStatusId: result.statusId,
+            fileURL: fileURL,
+            fileName: result.fileName,
+            mimeType: result.mimeType
+        )
     }
     
     @IBAction func tappedCreateFolder(_ sender: Any) {
@@ -266,9 +372,35 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
             setUpMakeToast(msg: "Please select path name")
             return
         }
-        
-        let vc = CreateFolderPopUpVC()
+
+        // Get current target
+        guard let target = createPathVM.getCurrentTarget() else {
+            setUpMakeToast(msg: "Please select path name")
+            return
+        }
+
+        // Get current folder ID if inside a folder (folder navigation mode)
+        var parentFolderId: Int? = nil
+        if let currentFolder = currentFolderPath.last {
+            parentFolderId = Int(currentFolder.id.replacingOccurrences(of: "folder_", with: ""))
+        }
+
+        let vc = CreateFolderPopUpVC(nibName: "CreateFolderPopUpVC", bundle: nil)
         vc.modalPresentationStyle = .overFullScreen
+
+        vc.onSubmit = { [weak self] result in
+            guard let self = self else { return }
+
+            self.createPathVM.createFolder(
+                targetType: target.type,
+                targetId: target.id,
+                folderName: result.folderName,
+                folderType: result.vaultTypeName,
+                parentFolderId: parentFolderId,
+                colorTagId: result.colorTagId
+            )
+        }
+
         self.present(vc, animated: false)
     }
     
@@ -361,27 +493,31 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
         
         popup.onSelect = { [weak self] value, id in
             guard let self = self else { return }
-            
+
             switch type {
             case .addNewPath:
                 createPathVM.pathId = id
+                createPathVM.track_id = 0  // Reset track when path changes
+                createPathVM.destination_id = 0  // Reset destination when path changes
                 createPathVM.getPathDetails()
-                
+
             case .addNewTrack:
-                
                 let trackDetails = createPathVM.pathDetails?.tracks?.first(where: { $0.id == id })
 
                 self.txtTrackName.text = trackDetails?.name
                 self.createPathVM.track_id = trackDetails?.id ?? 0
-                
+                self.createPathVM.destination_id = 0  // Reset destination when track changes
+
                 createPathVM.getPathDetails()
 
                 self.txtDestination.text = self.viewDestinationPopUp.defaultOption
-                
+
             case .addNewDestination:
                 self.txtDestination.text = value
+                // Track destination_id for proper target resolution
+                self.createPathVM.destination_id = id
             }
-            
+
             popup.isHidden = true
         }
         
@@ -437,89 +573,234 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
     }
 
     func loadSampleVaultData() {
-        // Master Audio folder (yellow)
-        let masterAudio = PathVaultItem(
-            name: "Master Audio",
-            type: .folder,
-            author: "Super",
-            statusColor: .yellow,
-            folderColor: .yellow
-        )
+        // Start with empty vault - data will be loaded from API
+        vaultRootItems = []
+        reloadVaultData()
+    }
 
-        // TRACK VAULT section header
-        let trackVaultHeader = PathVaultItem(
-            name: "TRACK VAULT",
-            type: .sectionHeader,
-            isSectionHeader: true
-        )
+    // MARK: - Load Vault from API Response
+    func loadVaultFromPathDetails() {
+        vaultRootItems = []
 
-        // Design Phase (expandable Track Vault section)
-        let designPhase = PathVaultItem(
-            name: "Design Phase",
-            type: .trackVault,
-            children: [
-                // UI Root folder (red)
-                PathVaultItem(
-                    name: "UI Root",
-                    type: .folder,
-                    statusColor: .red,
-                    folderColor: .red
-                ),
-                // Destination Vault section header
-                PathVaultItem(
-                    name: "Destination Vault",
-                    type: .sectionHeader,
-                    isSectionHeader: true
-                ),
-                // UI Design (expandable Destination Vault section)
-                PathVaultItem(
-                    name: "UI Design",
-                    type: .destinationVault,
-                    children: [
-                        // Dest WEB folder (green)
-                        PathVaultItem(
-                            name: "Dest WEB",
-                            type: .folder,
-                            children: [
-                                PathVaultItem(
-                                    name: "Dest EXC",
-                                    type: .document,
-                                    author: "Super",
-                                    statusColor: .red
-                                )
-                            ],
-                            author: "Super",
-                            statusColor: .green,
-                            folderColor: .green
-                        )
-                    ],
-                    isSection: true
-                ),
-                // UX Design (expandable Destination Vault section - empty)
-                PathVaultItem(
-                    name: "UX Design",
-                    type: .destinationVault,
-                    children: [
-                        PathVaultItem(name: "", type: .noItems)
-                    ],
+        guard let pathDetails = createPathVM.pathDetails else {
+            reloadVaultData()
+            return
+        }
+
+        // Add root level vault items (Path Vault)
+        if let vault = pathDetails.vault {
+            addVaultItemsFromVault(vault, toParent: nil)
+        }
+
+        // Add Track Vault section if there are tracks
+        if let tracks = pathDetails.tracks, !tracks.isEmpty {
+            let trackVaultHeader = PathVaultItem(
+                name: "TRACK VAULT",
+                type: .sectionHeader,
+                isSectionHeader: true
+            )
+            vaultRootItems.append(trackVaultHeader)
+
+            for track in tracks {
+                let trackChildren = buildTrackChildren(track: track)
+                let trackItem = PathVaultItem(
+                    id: "track_\(track.id ?? 0)",
+                    name: track.name ?? "",
+                    type: .trackVault,
+                    children: trackChildren.isEmpty ? [PathVaultItem(name: "", type: .noItems)] : trackChildren,
                     isSection: true
                 )
-            ],
-            isSection: true
-        )
+                vaultRootItems.append(trackItem)
+            }
+        }
 
-        // Design Track (expandable Track Vault section - empty)
-        let designTrack = PathVaultItem(
-            name: "Design Track",
-            type: .trackVault,
-            children: [
-                PathVaultItem(name: "", type: .noItems)
-            ],
-            isSection: true
-        )
-
-        vaultRootItems = [masterAudio, trackVaultHeader, designPhase, designTrack]
         reloadVaultData()
+    }
+
+    func buildTrackChildren(track: Track) -> [PathVaultItem] {
+        var children: [PathVaultItem] = []
+
+        // Add track vault items (folders and attachments)
+        if let vault = track.vault {
+            children.append(contentsOf: convertVaultToItems(vault))
+        }
+
+        // Add Destination Vault section if there are destinations
+        if let destinations = track.destinations, !destinations.isEmpty {
+            let destHeader = PathVaultItem(
+                name: "Destination Vault",
+                type: .sectionHeader,
+                isSectionHeader: true
+            )
+            children.append(destHeader)
+
+            for dest in destinations {
+                let destChildren = convertVaultToItems(dest.vault)
+                let destItem = PathVaultItem(
+                    id: "dest_\(dest.id ?? 0)",
+                    name: dest.name ?? "",
+                    type: .destinationVault,
+                    children: destChildren.isEmpty ? [PathVaultItem(name: "", type: .noItems)] : destChildren,
+                    isSection: true
+                )
+                children.append(destItem)
+            }
+        }
+
+        return children
+    }
+
+    func convertVaultToItems(_ vault: Vault?) -> [PathVaultItem] {
+        var items: [PathVaultItem] = []
+
+        guard let vault = vault else { return items }
+
+        // Convert folders
+        if let folders = vault.folders {
+            for folder in folders {
+                items.append(convertFolderToItem(folder))
+            }
+        }
+
+        // Convert attachments
+        if let attachments = vault.attachments {
+            for attachment in attachments {
+                items.append(convertAttachmentToItem(attachment))
+            }
+        }
+
+        return items
+    }
+
+    func convertFolderToItem(_ folder: Folder) -> PathVaultItem {
+        var children: [PathVaultItem] = []
+
+        // Convert child folders
+        if let childFolders = folder.children {
+            for childFolder in childFolders {
+                children.append(convertFolderToItem(childFolder))
+            }
+        }
+
+        // Convert attachments in folder
+        if let attachments = folder.attachments {
+            for attachment in attachments {
+                children.append(convertAttachmentToItem(attachment))
+            }
+        }
+
+        // Get folder color from colorTag
+        let folderColor = getFolderColor(from: folder.colorTag?.hexCode)
+
+        return PathVaultItem(
+            id: "folder_\(folder.id ?? 0)",
+            name: folder.name ?? "",
+            type: .folder,
+            children: children,
+            author: nil,
+            statusColor: .none,
+            folderColor: folderColor,
+            colorTagHex: folder.colorTag?.hexCode,  // Pass actual hex color
+            colorTagId: folder.colorTagId,  // Pass color tag ID for edit
+            fileTypeLabel: folder.type  // Pass folder type for edit
+        )
+    }
+
+    func convertAttachmentToItem(_ attachment: Attachment) -> PathVaultItem {
+        // Determine file type based on mime type
+        let fileType = getFileType(from: attachment.mimeType)
+        let fileTypeLabel = getFileTypeLabel(from: attachment.mimeType)
+
+        return PathVaultItem(
+            id: "file_\(attachment.id ?? 0)",
+            name: attachment.fileName ?? "",
+            type: fileType,
+            author: attachment.uploadedByUser?.name,
+            statusColor: .none,
+            colorTagHex: nil,
+            mimeType: attachment.mimeType,
+            fileTypeLabel: fileTypeLabel,
+            filePath: attachment.filePath  // Store file URL for preview
+        )
+    }
+
+    // Helper to get file type label like "JPEG Image", "PDF Document"
+    func getFileTypeLabel(from mimeType: String?) -> String? {
+        guard let mimeType = mimeType?.lowercased() else { return nil }
+
+        if mimeType.contains("jpeg") || mimeType.contains("jpg") {
+            return "JPEG Image"
+        } else if mimeType.contains("png") {
+            return "PNG Image"
+        } else if mimeType.contains("gif") {
+            return "GIF Image"
+        } else if mimeType.contains("pdf") {
+            return "PDF Document"
+        } else if mimeType.contains("word") || mimeType.contains("doc") {
+            return "Word Document"
+        } else if mimeType.contains("excel") || mimeType.contains("spreadsheet") || mimeType.contains("xls") {
+            return "Excel Spreadsheet"
+        } else if mimeType.contains("text") {
+            return "Text File"
+        } else if mimeType.contains("image") {
+            return "Image"
+        }
+        return nil
+    }
+
+    func getFileType(from mimeType: String?) -> PathVaultItemType {
+        guard let mimeType = mimeType else { return .file }
+
+        if mimeType.contains("pdf") {
+            return .pdf
+        } else if mimeType.contains("image") {
+            return .image
+        } else if mimeType.contains("document") || mimeType.contains("word") {
+            return .document
+        } else {
+            return .file
+        }
+    }
+
+    func getFolderColor(from hexCode: String?) -> PathVaultFolderColor {
+        guard let hex = hexCode?.lowercased() else { return .default }
+
+        if hex.contains("ff") && hex.contains("00") && !hex.contains("0000ff") {
+            return .yellow
+        } else if hex.contains("00ff") || hex.contains("green") {
+            return .green
+        } else if hex.contains("ff0000") || hex.contains("red") {
+            return .red
+        } else if hex.contains("gray") || hex.contains("808080") {
+            return .gray
+        }
+        return .default
+    }
+
+    func getStatusColor(from hexCode: String?) -> PathVaultStatusColor {
+        guard let hex = hexCode?.lowercased() else { return .none }
+
+        if hex.contains("ff") && hex.contains("00") && !hex.contains("0000ff") {
+            return .yellow
+        } else if hex.contains("00ff") || hex.contains("green") {
+            return .green
+        } else if hex.contains("ff0000") || hex.contains("red") {
+            return .red
+        } else if hex.contains("gray") || hex.contains("808080") {
+            return .gray
+        }
+        return .none
+    }
+
+    func addVaultItemsFromVault(_ vault: Vault, toParent parent: PathVaultItem?) {
+        let items = convertVaultToItems(vault)
+        if let parent = parent {
+            for item in items {
+                parent.addChild(item)
+            }
+        } else {
+            vaultRootItems.append(contentsOf: items)
+        }
     }
 
     func reloadVaultData() {
@@ -569,8 +850,9 @@ extension CreatePathVC: UITableViewDataSource, UITableViewDelegate {
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         if tableView == tblPathVault {
             let item = vaultDisplayItems[indexPath.row]
-            if !item.hasChildren {
-                setUpMakeToast(msg: "Selected: \(item.name)")
+            // If it's a file (image, pdf, document), open preview
+            if item.type == .image || item.type == .pdf || item.type == .document || item.type == .file {
+                viewFile(item)
             }
         }
     }
@@ -617,6 +899,247 @@ extension CreatePathVC: PathVaultCellDelegate {
         }
 
         cell.updateChevronRotation(expanded: item.isExpanded, animated: true)
+    }
+
+    func pathVaultCell(_ cell: PathVaultCell, didTapMoreFor item: PathVaultItem) {
+        // Show popup menu like Android
+        if item.type == .folder {
+            showFolderPopupMenu(for: item, from: cell)
+        } else {
+            showAttachmentPopupMenu(for: item, from: cell)
+        }
+    }
+
+    private func showFolderPopupMenu(for item: PathVaultItem, from cell: PathVaultCell) {
+        let alert = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
+
+        // Edit folder action
+        let editAction = UIAlertAction(title: "Edit folder", style: .default) { _ in
+            self.editFolder(item)
+        }
+        editAction.setValue(UIImage(systemName: "pencil"), forKey: "image")
+        alert.addAction(editAction)
+
+        // Delete folder action
+        let deleteAction = UIAlertAction(title: "Delete folder", style: .destructive) { _ in
+            self.deleteFolder(item)
+        }
+        deleteAction.setValue(UIImage(systemName: "trash"), forKey: "image")
+        alert.addAction(deleteAction)
+
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+
+        // For iPad
+        if let popover = alert.popoverPresentationController {
+            popover.sourceView = cell.btnMore
+            popover.sourceRect = cell.btnMore?.bounds ?? .zero
+        }
+
+        present(alert, animated: true)
+    }
+
+    private func showAttachmentPopupMenu(for item: PathVaultItem, from cell: PathVaultCell) {
+        let alert = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
+
+        // Edit attachment action
+        let editAction = UIAlertAction(title: "Edit attachment", style: .default) { _ in
+            self.editAttachment(item)
+        }
+        editAction.setValue(UIImage(systemName: "pencil"), forKey: "image")
+        alert.addAction(editAction)
+
+        // Delete attachment action
+        let deleteAction = UIAlertAction(title: "Delete attachment", style: .destructive) { _ in
+            self.deleteAttachment(item)
+        }
+        deleteAction.setValue(UIImage(systemName: "trash"), forKey: "image")
+        alert.addAction(deleteAction)
+
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+
+        // For iPad
+        if let popover = alert.popoverPresentationController {
+            popover.sourceView = cell.btnMore
+            popover.sourceRect = cell.btnMore?.bounds ?? .zero
+        }
+
+        present(alert, animated: true)
+    }
+
+    private func editAttachment(_ item: PathVaultItem) {
+        // TODO: Implement edit attachment
+        setUpMakeToast(msg: "Edit attachment: \(item.name)")
+    }
+
+    func pathVaultCell(_ cell: PathVaultCell, didDoubleTapFor item: PathVaultItem) {
+        // Enter folder navigation mode
+        guard item.type == .folder else { return }
+        enterFolderMode(item)
+    }
+
+    // MARK: - Folder Mode
+    private func enterFolderMode(_ folder: PathVaultItem) {
+        currentFolderPath.append(folder)
+        updateBreadcrumb()
+        showFolderContents(folder)
+    }
+
+    private func exitFolderMode() {
+        guard !currentFolderPath.isEmpty else { return }
+        currentFolderPath.removeLast()
+
+        if currentFolderPath.isEmpty {
+            // Back to root
+            reloadVaultData()
+            updateBreadcrumb()
+        } else {
+            // Show parent folder contents
+            if let parentFolder = currentFolderPath.last {
+                showFolderContents(parentFolder)
+            }
+            updateBreadcrumb()
+        }
+    }
+
+    private func updateBreadcrumb() {
+        // Update breadcrumb label
+        if currentFolderPath.isEmpty {
+            lblBreadcrumb.text = "Path Vault"
+            btnBreadcrumbBack.isHidden = true
+        } else {
+            let path = "Path Vault > " + currentFolderPath.map { $0.name }.joined(separator: " > ")
+            lblBreadcrumb.text = path
+            btnBreadcrumbBack.isHidden = false
+        }
+    }
+
+    private func showFolderContents(_ folder: PathVaultItem) {
+        vaultDisplayItems = folder.children.isEmpty
+            ? [PathVaultItem(name: "", type: .noItems)]
+            : folder.children.flatMap { $0.flattenedItems() }
+        tblPathVault?.reloadData()
+    }
+
+    // MARK: - Folder/Attachment Actions
+    private func addAttachmentToFolder(_ folder: PathVaultItem) {
+        guard let target = createPathVM.getCurrentTarget() else {
+            setUpMakeToast(msg: "Please select path name")
+            return
+        }
+
+        let folderId = Int(folder.id.replacingOccurrences(of: "folder_", with: ""))
+
+        let vc = AddAttachmentVC()
+        vc.delegate = self
+        vc.targetType = target.type
+        vc.targetId = target.id
+        vc.folderId = folderId
+
+        navigationController?.pushViewController(vc, animated: true)
+    }
+
+    private func createSubfolder(in parentFolder: PathVaultItem) {
+        guard let target = createPathVM.getCurrentTarget() else {
+            setUpMakeToast(msg: "Please select path name")
+            return
+        }
+
+        let parentFolderId = Int(parentFolder.id.replacingOccurrences(of: "folder_", with: ""))
+
+        let vc = CreateFolderPopUpVC(nibName: "CreateFolderPopUpVC", bundle: nil)
+        vc.modalPresentationStyle = .overFullScreen
+
+        vc.onSubmit = { [weak self] result in
+            guard let self = self else { return }
+
+            self.createPathVM.createFolder(
+                targetType: target.type,
+                targetId: target.id,
+                folderName: result.folderName,
+                folderType: result.vaultTypeName,
+                parentFolderId: parentFolderId,
+                colorTagId: result.colorTagId
+            )
+        }
+
+        present(vc, animated: false)
+    }
+
+    private func editFolder(_ folder: PathVaultItem) {
+        let folderId = Int(folder.id.replacingOccurrences(of: "folder_", with: "")) ?? 0
+
+        print("Edit Folder - ID: \(folderId), Name: \(folder.name), Type: \(folder.fileTypeLabel ?? "nil"), ColorTagId: \(folder.colorTagId ?? -1)")
+
+        let vc = UpdateFolderPopUpVC(nibName: "UpdateFolderPopUpVC", bundle: nil)
+        vc.modalPresentationStyle = .overFullScreen
+        vc.folderId = folderId
+        vc.folderName = folder.name
+        vc.folderType = folder.fileTypeLabel ?? ""
+        vc.colorTagId = folder.colorTagId
+
+        vc.onSubmit = { [weak self] result in
+            guard let self = self else { return }
+
+            self.createPathVM.updateFolder(
+                folderId: result.folderId,
+                name: result.folderName,
+                type: result.vaultTypeName,
+                parentFolderId: nil,
+                colorTagId: result.colorTagId
+            )
+        }
+
+        present(vc, animated: false)
+    }
+
+    private func deleteFolder(_ folder: PathVaultItem) {
+        let folderId = Int(folder.id.replacingOccurrences(of: "folder_", with: "")) ?? 0
+
+        let vc = DeleteFolderPopUpVC(nibName: "DeleteFolderPopUpVC", bundle: nil)
+        vc.modalPresentationStyle = .overFullScreen
+        vc.folderId = folderId
+        vc.folderName = folder.name
+
+        vc.clickedDelete = { [weak self] in
+            guard let self = self else { return }
+            self.createPathVM.deleteFolder(folderId: folderId)
+        }
+
+        present(vc, animated: false)
+    }
+
+    private func viewFile(_ file: PathVaultItem) {
+        guard let filePath = file.filePath, !filePath.isEmpty else {
+            setUpMakeToast(msg: "File URL not available")
+            return
+        }
+
+        // Open file URL in Safari or in-app browser
+        if let url = URL(string: filePath) {
+            // Use SFSafariViewController for in-app preview
+            let safariVC = SFSafariViewController(url: url)
+            safariVC.modalPresentationStyle = .fullScreen
+            present(safariVC, animated: true)
+        } else {
+            setUpMakeToast(msg: "Invalid file URL")
+        }
+    }
+
+    private func deleteAttachment(_ file: PathVaultItem) {
+        let attachmentId = Int(file.id.replacingOccurrences(of: "file_", with: "")) ?? 0
+
+        let alert = UIAlertController(
+            title: "Delete File",
+            message: "Are you sure you want to delete '\(file.name)'?",
+            preferredStyle: .alert
+        )
+
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Delete", style: .destructive) { _ in
+            self.createPathVM.deleteAttachment(attachmentId: attachmentId)
+        })
+
+        present(alert, animated: true)
     }
 }
 

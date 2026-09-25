@@ -31,4 +31,8 @@ enum APIEndPoint: String {
     case removeMemeberToPath = "v1/member/remove"
     case getGeneral = "v1/general"
     case getLookups = "v1/lookups"
+    // Attachment APIs (POST/PUT/DELETE use same base URL with pathComponent)
+    case attachments = "v1/attachments"
+    // Folder APIs (POST/PUT/DELETE use same base URL with pathComponent)
+    case folders = "v1/vault/folders"
 }

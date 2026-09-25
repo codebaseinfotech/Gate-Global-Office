@@ -142,27 +142,23 @@ class APIClient: NSObject {
         files: [MultipartFile],
         completion: @escaping (Result<Data, Error>) -> Void
     ) {
-        
+
         let absoluteUrl = BASE_URL + urlString.rawValue
-        
-        /*let deviceType = TRUtilites.deviceType()
-        let deviceID = TRUtilites.deviceID()
-        let latitude = "\(AppDelegate.shared.latitude ?? 0.0)"
-        let longitude = "\(AppDelegate.shared.longitude ?? 0.0)"*/
-        
-        // ✅ DO NOT ADD Content-Type HERE
+
+        // DO NOT ADD Content-Type HERE - it will be set with boundary
         var headers: [String: String] = [
             "Accept": "application/json",
-            /*"Language": Language.shared.currentAppLang,
-            "DeviceType": deviceType,
-            "DeviceID": deviceID,
-            "Latitude": latitude,
-            "Longitude": longitude,
-            "Device-Token": TRUtilites.getOneSignleToken()*/
+            "X-Device-Id": "124232353",
+            "X-Device-Token": "AND-234534534353",
+            "X-IP-Address": "192.168.1.1",
+            "X-Api-Token": "Pathrium-122",
+            "X-Device-Type": "ios",
+            "X-Language": "en",
+            "X-App-Version": "1.0.0"
         ]
-        
+
         if needUserToken {
-            //headers["Authorization"] = "Bearer \(TRUtilites.getCurrentUserToken())"
+            headers["Authorization"] = "Bearer \(GGUtilites.getCurrentUserToken())"
         }
         
         debugPrint("➡️ REQUEST URL:", absoluteUrl)

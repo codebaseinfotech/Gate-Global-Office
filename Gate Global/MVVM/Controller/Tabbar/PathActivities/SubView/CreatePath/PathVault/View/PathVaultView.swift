@@ -192,4 +192,14 @@ extension PathVaultView: PathVaultCellDelegate {
 
         cell.updateChevronRotation(expanded: item.isExpanded, animated: true)
     }
+
+    func pathVaultCell(_ cell: PathVaultCell, didTapMoreFor item: PathVaultItem) {
+        // Handle more button tap - can be extended by delegate
+        delegate?.pathVaultView(self, didSelectItem: item)
+    }
+
+    func pathVaultCell(_ cell: PathVaultCell, didDoubleTapFor item: PathVaultItem) {
+        // Handle double tap on folder - can be extended by delegate
+        delegate?.pathVaultView(self, didSelectItem: item)
+    }
 }

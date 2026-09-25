@@ -37,6 +37,8 @@
                 <outlet property="viewPathNamePopUp" destination="9Nz-ag-Cj3" id="1CK-WC-dQW"/>
                 <outlet property="viewSelectPathType" destination="GbY-at-vgD" id="peb-gH-TAE"/>
                 <outlet property="viewTrackNamePopUp" destination="zPb-K2-cR0" id="sMd-ys-rRN"/>
+                <outlet property="lblBreadcrumb" destination="zjH-rL-Ig3" id="conn-breadcrumb"/>
+                <outlet property="btnBreadcrumbBack" destination="breadcrumb-back-btn" id="conn-breadcrumb-back"/>
             </connections>
         </placeholder>
         <placeholder placeholderIdentifier="IBFirstResponder" id="-2" customClass="UIResponder"/>
@@ -965,8 +967,19 @@
                                                             <nil key="textColor"/>
                                                             <nil key="highlightedColor"/>
                                                         </label>
+                                                        <button hidden="YES" opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="breadcrumb-back-btn">
+                                                            <rect key="frame" x="5" y="13" width="24" height="24"/>
+                                                            <constraints>
+                                                                <constraint firstAttribute="width" constant="24" id="bbw-001"/>
+                                                                <constraint firstAttribute="height" constant="24" id="bbh-001"/>
+                                                            </constraints>
+                                                            <state key="normal" image="chevron.left" catalog="system"/>
+                                                            <connections>
+                                                                <action selector="tappedBreadcrumbBack" destination="-1" eventType="touchUpInside" id="bb-action-001"/>
+                                                            </connections>
+                                                        </button>
                                                         <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Path Vault" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="zjH-rL-Ig3">
-                                                            <rect key="frame" x="10" y="16.666666666666742" width="70.333333333333329" height="17"/>
+                                                            <rect key="frame" x="10" y="16.666666666666742" width="280" height="17"/>
                                                             <fontDescription key="fontDescription" type="boldSystem" pointSize="14"/>
                                                             <color key="textColor" systemColor="linkColor"/>
                                                             <nil key="highlightedColor"/>
@@ -978,7 +991,10 @@
                                                         <constraint firstItem="uMT-M8-VXa" firstAttribute="leading" secondItem="hJW-k8-aUN" secondAttribute="leading" id="3hA-YB-zak"/>
                                                         <constraint firstAttribute="trailing" secondItem="uMT-M8-VXa" secondAttribute="trailing" id="ZMo-CC-sgM"/>
                                                         <constraint firstAttribute="height" constant="50" id="egV-N1-zoF"/>
-                                                        <constraint firstItem="zjH-rL-Ig3" firstAttribute="leading" secondItem="hJW-k8-aUN" secondAttribute="leading" constant="10" id="lXB-he-yZ3"/>
+                                                        <constraint firstItem="breadcrumb-back-btn" firstAttribute="leading" secondItem="hJW-k8-aUN" secondAttribute="leading" constant="5" id="bb-lead-001"/>
+                                                        <constraint firstItem="breadcrumb-back-btn" firstAttribute="centerY" secondItem="hJW-k8-aUN" secondAttribute="centerY" id="bb-centery-001"/>
+                                                        <constraint firstItem="zjH-rL-Ig3" firstAttribute="leading" secondItem="breadcrumb-back-btn" secondAttribute="trailing" constant="5" id="lXB-he-yZ3"/>
+                                                        <constraint firstAttribute="trailing" secondItem="zjH-rL-Ig3" secondAttribute="trailing" constant="10" id="bb-trail-001"/>
                                                         <constraint firstAttribute="bottom" secondItem="uMT-M8-VXa" secondAttribute="bottom" id="pNa-98-0x7"/>
                                                     </constraints>
                                                 </view>
@@ -1173,6 +1189,7 @@
     </objects>
     <resources>
         <image name="chevron.backward" catalog="system" width="97" height="128"/>
+        <image name="chevron.left" catalog="system" width="97" height="128"/>
         <image name="folder.fill" catalog="system" width="128" height="96"/>
         <image name="ic_add_folder" width="512" height="512"/>
         <image name="ic_downArrow" width="44" height="25"/>

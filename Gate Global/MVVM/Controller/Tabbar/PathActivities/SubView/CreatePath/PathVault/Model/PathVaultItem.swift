@@ -118,12 +118,25 @@ class PathVaultItem {
     var isSection: Bool
     var isSectionHeader: Bool
 
+    // New properties for Android-like features
+    var colorTagHex: String?  // Actual hex color from API
+    var colorTagId: Int?      // Color tag ID for edit
+    var mimeType: String?     // For file type display
+    var fileTypeLabel: String?  // "JPEG Image", "PDF Document", etc.
+    var filePath: String?     // File URL path for preview/download
+
     var hasChildren: Bool {
         return !children.isEmpty
     }
 
     var typeLabel: String {
         return type.rawValue
+    }
+
+    // Get UIColor from hex string
+    var colorTagColor: UIColor? {
+        guard let hex = colorTagHex else { return nil }
+        return UIColor(hexString: hex)
     }
 
     init(id: String = UUID().uuidString,
@@ -136,7 +149,12 @@ class PathVaultItem {
          statusColor: PathVaultStatusColor = .none,
          folderColor: PathVaultFolderColor = .default,
          isSection: Bool = false,
-         isSectionHeader: Bool = false) {
+         isSectionHeader: Bool = false,
+         colorTagHex: String? = nil,
+         colorTagId: Int? = nil,
+         mimeType: String? = nil,
+         fileTypeLabel: String? = nil,
+         filePath: String? = nil) {
         self.id = id
         self.name = name
         self.type = type
@@ -148,6 +166,11 @@ class PathVaultItem {
         self.folderColor = folderColor
         self.isSection = isSection
         self.isSectionHeader = isSectionHeader
+        self.colorTagHex = colorTagHex
+        self.colorTagId = colorTagId
+        self.mimeType = mimeType
+        self.fileTypeLabel = fileTypeLabel
+        self.filePath = filePath
 
         for child in children {
             child.parent = self
