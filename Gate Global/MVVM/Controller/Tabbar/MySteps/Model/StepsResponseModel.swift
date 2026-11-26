@@ -21,16 +21,26 @@ struct StepItem: Codable {
     let description: String?
     let status: String?
     let dueAt: String?
+    let hashtag: String?
+    let parentId: Int?
     let assignedUsers: [StepAssignedUser]?
     let attachments: [StepAttachment]?
     let steppable: StepSteppable?
+    let substeps: [StepItem]?
+    let repeatFrequency: String?
+    let alert1Minutes: Int?
+    let alert2Minutes: Int?
+    let autoCalendarReminder: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, description, status
+        case id, name, description, status, hashtag, attachments, steppable, substeps
         case dueAt = "due_at"
+        case parentId = "parent_id"
         case assignedUsers = "assigned_users"
-        case attachments
-        case steppable
+        case repeatFrequency = "repeat_frequency"
+        case alert1Minutes = "alert_1_minutes"
+        case alert2Minutes = "alert_2_minutes"
+        case autoCalendarReminder = "auto_calendar_reminder"
     }
 
     var statusLabel: String {
@@ -125,4 +135,57 @@ struct StepStatusOption {
         StepStatusOption(label: "Rescheduled", apiValue: "rescheduled"),
         StepStatusOption(label: "Transferred", apiValue: "transferred"),
     ]
+}
+
+// Repeat options
+struct RepeatOption {
+    let label: String
+    let apiValue: String
+
+    static let all: [RepeatOption] = [
+        RepeatOption(label: "Never",          apiValue: "never"),
+        RepeatOption(label: "Hourly",         apiValue: "hourly"),
+        RepeatOption(label: "Daily",          apiValue: "daily"),
+        RepeatOption(label: "Weekdays",       apiValue: "weekdays"),
+        RepeatOption(label: "Weekends",       apiValue: "weekends"),
+        RepeatOption(label: "Weekly",         apiValue: "weekly"),
+        RepeatOption(label: "Fortnightly",    apiValue: "fortnightly"),
+        RepeatOption(label: "Monthly",        apiValue: "monthly"),
+        RepeatOption(label: "Every 3 Months", apiValue: "every_3_months"),
+        RepeatOption(label: "Every 6 Months", apiValue: "every_6_months"),
+        RepeatOption(label: "Yearly",         apiValue: "yearly"),
+        RepeatOption(label: "Custom",         apiValue: "custom"),
+    ]
+}
+
+// Alert options — minutes is the value sent to / received from the API
+struct AlertOption {
+    let label: String
+    let apiValue: String
+    let minutes: Int?   // nil = no alert
+
+    static let all: [AlertOption] = [
+        AlertOption(label: "None",            apiValue: "none",    minutes: nil),
+        AlertOption(label: "5 min before",    apiValue: "5_min",   minutes: 5),
+        AlertOption(label: "15 min before",   apiValue: "15_min",  minutes: 15),
+        AlertOption(label: "30 min before",   apiValue: "30_min",  minutes: 30),
+        AlertOption(label: "1 hour before",   apiValue: "1_hour",  minutes: 60),
+        AlertOption(label: "2 hours before",  apiValue: "2_hours", minutes: 120),
+        AlertOption(label: "1 day before",    apiValue: "1_day",   minutes: 1440),
+        AlertOption(label: "2 days before",   apiValue: "2_days",  minutes: 2880),
+        AlertOption(label: "1 week before",   apiValue: "1_week",  minutes: 10080),
+        AlertOption(label: "1 month before",  apiValue: "1_month", minutes: 43200),
+        AlertOption(label: "Custom",          apiValue: "custom",  minutes: nil),
+    ]
+
+    /// Find option matching the given minutes from API response.
+    static func option(forMinutes minutes: Int?) -> AlertOption? {
+        guard let m = minutes else { return all.first { $0.minutes == nil && $0.apiValue == "none" } }
+        return all.first { $0.minutes == m }
+    }
+}
+
+struct UpdateStepResponse: Codable {
+    let success: Bool
+    let message: String
 }

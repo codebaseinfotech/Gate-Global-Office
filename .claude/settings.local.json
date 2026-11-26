@@ -5,7 +5,28 @@
       "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -project \"Gate Global.xcodeproj\" -scheme \"Gate Global\" -destination \"platform=iOS Simulator,name=iPhone 16\" -configuration Debug build 2>&1 | tail -30)",
       "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -project \"Gate Global.xcodeproj\" -list 2>&1)",
       "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -project \"Gate Global.xcodeproj\" -scheme \"Pathrium\" -destination \"platform=iOS Simulator,name=iPhone 16\" -configuration Debug build 2>&1 | grep -E \"\\(error:|warning:|Build succeeded|Build FAILED|SWIFT_COMPILATION\\)\" | head -50)",
-      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -project \"Gate Global.xcodeproj\" -scheme \"Pathrium\" -destination \"generic/platform=iOS Simulator\" -configuration Debug build 2>&1 | grep -E \"^\\(.*error:|.*Build succeeded|.*Build FAILED\\)\" | head -30)"
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -project \"Gate Global.xcodeproj\" -scheme \"Pathrium\" -destination \"generic/platform=iOS Simulator\" -configuration Debug build 2>&1 | grep -E \"^\\(.*error:|.*Build succeeded|.*Build FAILED\\)\" | head -30)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -scheme \"Gate Global\" -destination \"platform=iOS Simulator,name=iPhone 16\" -configuration Debug build 2>&1 | grep -E \"error:|warning:|Build succeeded|BUILD FAILED\" | head -40)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -list 2>&1 | head -20)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -scheme \"Pathrium\" -destination \"platform=iOS Simulator,name=iPhone 16\" -configuration Debug build 2>&1 | grep -E \"error:|Build succeeded|BUILD FAILED\" | head -40)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -scheme \"Pathrium\" -destination \"generic/platform=iOS Simulator\" -configuration Debug build 2>&1 | grep -E \"error:|Build succeeded|BUILD FAILED\" | head -50)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -scheme \"Pathrium\" -destination \"generic/platform=iOS Simulator\" -configuration Debug build 2>&1 | tail -20)",
+      "Bash(find /Users/ankitgabani/Documents/Company -name \"*.xml\" -o -name \"*.kt\" 2>/dev/null | head -30)",
+      "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO Android\" -name \"*step*\" -o -name \"*Step*\" -o -name \"*create*\" 2>/dev/null | grep -v \".class\" | head -30)",
+      "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO/Gate Global/Network\" -name \"*.swift\" 2>/dev/null | head -10)",
+      "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO/Gate Global\" -name \"APIClient*\" -o -name \"NetworkManager*\" 2>/dev/null | head -10)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -scheme \"Pathrium\" -destination \"generic/platform=iOS Simulator\" -configuration Debug build 2>&1 | grep -E \"error:|Build succeeded|BUILD FAILED\" | head -30)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -scheme \"Pathrium\" -destination \"generic/platform=iOS Simulator\" -configuration Debug build 2>&1 | tail -3)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -scheme Pathrium -destination 'generic/platform=iOS Simulator' -configuration Debug build 2>&1 | grep -E \"\\(error:|warning:|BUILD SUCCEEDED|BUILD FAILED\\)\" | head -40)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -scheme Pathrium -destination 'generic/platform=iOS Simulator' -configuration Debug build 2>&1 | grep -E \"\\(error:|BUILD SUCCEEDED|BUILD FAILED\\)\" | head -20)",
+      "Bash(sed -n '836,840p' \"/Users/ankitgabani/Documents/Company/SI/GGO/Gate Global.xcodeproj/project.pbxproj\" | xxd | head -20)",
+      "Bash(python3 -c \"\npath = '/Users/ankitgabani/Documents/Company/SI/GGO/Gate Global.xcodeproj/project.pbxproj'\nwith open\\(path, 'r'\\) as f:\n    content = f.read\\(\\)\n\nold = '\\\\t\\\\t\\\\t\\\\tAA000000000000000000000B /* AddUserBottomSheetVC.swift in Sources */,\\\\n\\\\t\\\\t\\\\t\\\\t8856E0122EBC9F4E00792D87'\nnew = '\\\\t\\\\t\\\\t\\\\tAA000000000000000000000B /* AddUserBottomSheetVC.swift in Sources */,\\\\n\\\\t\\\\t\\\\t\\\\tAA000000000000000000000D /* VaultPickerVC.swift in Sources */,\\\\n\\\\t\\\\t\\\\t\\\\t8856E0122EBC9F4E00792D87'\n\nif old in content:\n    content = content.replace\\(old, new, 1\\)\n    with open\\(path, 'w'\\) as f:\n        f.write\\(content\\)\n    print\\('Done'\\)\nelse:\n    print\\('NOT FOUND'\\)\n\")",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -scheme Pathrium -destination 'generic/platform=iOS Simulator' -configuration Debug build 2>&1 | grep -E \"\\(error:|BUILD SUCCEEDED|BUILD FAILED\\)\" | head -30)",
+      "Bash(grep -r \"vault\\\\|folders\\\\|Select.*Vault\\\\|PathVault\" \"/Users/ankitgabani/Documents/Company/SI/GGO Android/gateglobaloffice-main/\" --include=\"*.kt\" -l 2>/dev/null | head -10)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -scheme \"Gate Global\" -destination \"platform=iOS Simulator,name=iPhone 16\" build 2>&1 | tail -5)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -list 2>&1 | grep -A 10 \"Schemes\")",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -scheme \"Pathrium\" -destination \"platform=iOS Simulator,name=iPhone 16\" build 2>&1 | tail -5)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -scheme \"Pathrium\" -destination \"platform=iOS Simulator,id=844BDE3C-ED09-4212-9DC4-8F38C464C6EB\" build 2>&1 | grep -E \"error:|warning:|BUILD SUCCEEDED|BUILD FAILED\" | tail -20)"
     ]
   }
 }

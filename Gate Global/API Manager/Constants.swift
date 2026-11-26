@@ -35,6 +35,8 @@ enum APIEndPoint: String {
     case attachments = "v1/attachments"
     // Folder APIs (POST/PUT/DELETE use same base URL with pathComponent)
     case folders = "v1/vault/folders"
+    // Internal Vault picker
+    case internalAttachmentsSearch = "v1/internal-attachments/search"
     // Steps
     case steps = "v1/steps"
 }

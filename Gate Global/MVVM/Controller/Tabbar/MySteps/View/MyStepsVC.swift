@@ -131,9 +131,16 @@ extension MyStepsVC: UITableViewDelegate, UITableViewDataSource {
                 description: step.description,
                 status: apiValue,
                 dueAt: step.dueAt,
+                hashtag: step.hashtag,
+                parentId: step.parentId,
                 assignedUsers: step.assignedUsers,
                 attachments: step.attachments,
-                steppable: step.steppable
+                steppable: step.steppable,
+                substeps: step.substeps,
+                repeatFrequency: step.repeatFrequency,
+                alert1Minutes: step.alert1Minutes,
+                alert2Minutes: step.alert2Minutes,
+                autoCalendarReminder: step.autoCalendarReminder
             )
             self.viewModel.updateStepStatus(stepId: stepId, status: apiValue)
         }
@@ -143,5 +150,12 @@ extension MyStepsVC: UITableViewDelegate, UITableViewDataSource {
 
     func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
         return UITableView.automaticDimension
+    }
+
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
+        let step = steps[indexPath.row]
+        let vc = UpdateStepVC(mode: .update(step: step))
+        navigationController?.pushViewController(vc, animated: true)
     }
 }
