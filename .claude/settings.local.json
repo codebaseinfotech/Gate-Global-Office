@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(xcrun simctl list devices | grep -E \"Booted\")",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -project \"Gate Global.xcodeproj\" -scheme \"Gate Global\" -destination \"platform=iOS Simulator,name=iPhone 16\" -configuration Debug build 2>&1 | tail -30)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -project \"Gate Global.xcodeproj\" -list 2>&1)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -project \"Gate Global.xcodeproj\" -scheme \"Pathrium\" -destination \"platform=iOS Simulator,name=iPhone 16\" -configuration Debug build 2>&1 | grep -E \"\\(error:|warning:|Build succeeded|Build FAILED|SWIFT_COMPILATION\\)\" | head -50)",
+      "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -project \"Gate Global.xcodeproj\" -scheme \"Pathrium\" -destination \"generic/platform=iOS Simulator\" -configuration Debug build 2>&1 | grep -E \"^\\(.*error:|.*Build succeeded|.*Build FAILED\\)\" | head -30)"
+    ]
+  }
+}

@@ -454,6 +454,19 @@
             <viewLayoutGuide key="safeArea" id="njF-e1-oar"/>
             <color key="backgroundColor" white="0.0" alpha="0.0" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
             <point key="canvasLocation" x="-17" y="-32"/>
+            <connections>
+                <outlet property="lblStepName" destination="ytk-KV-nTv" id="Aa1-Bb-C01"/>
+                <outlet property="tvDescription" destination="m7Z-TP-wJ9" id="Aa1-Bb-C02"/>
+                <outlet property="lblDueDate" destination="6Hh-vs-t4x" id="Aa1-Bb-C03"/>
+                <outlet property="viewAttachment" destination="yLm-zo-H47" id="Aa1-Bb-C04"/>
+                <outlet property="lblAttachmentName" destination="eTj-ga-z0f" id="Aa1-Bb-C05"/>
+                <outlet property="lblStatus" destination="tyD-eA-LNT" id="Aa1-Bb-C06"/>
+                <outlet property="btnStatus" destination="R0r-TP-9SA" id="Aa1-Bb-C07"/>
+                <outlet property="lblPathName" destination="DV0-m3-Dgx" id="Aa1-Bb-C08"/>
+                <outlet property="imgUser1" destination="0uV-XD-Rv5" id="Aa1-Bb-C09"/>
+                <outlet property="imgUser2" destination="nUy-aW-uXZ" id="Aa1-Bb-C10"/>
+                <outlet property="lblAssignedUsers" destination="ltA-hc-YNA" id="Aa1-Bb-C11"/>
+            </connections>
         </tableViewCell>
     </objects>
     <resources>
