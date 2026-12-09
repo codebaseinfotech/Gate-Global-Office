@@ -46,7 +46,7 @@
                                     <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="4PP-Gj-uu0">
                                         <rect key="frame" x="166.66666666666666" y="6.6666666666666679" width="103.33333333333334" height="15"/>
                                         <subviews>
-                                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="ic_clock" translatesAutoresizingMaskIntoConstraints="NO" id="jiF-g6-eUa">
+                                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="ic_timer_red" translatesAutoresizingMaskIntoConstraints="NO" id="jiF-g6-eUa">
                                                 <rect key="frame" x="0.0" y="0.0" width="15" height="15"/>
                                                 <constraints>
                                                     <constraint firstAttribute="width" constant="15" id="9d7-Gw-4ci"/>
@@ -217,7 +217,7 @@
     </objects>
     <resources>
         <image name="Home page-image10" width="612" height="408"/>
-        <image name="ic_clock" width="113" height="113"/>
+        <image name="ic_timer_red" width="114" height="114"/>
         <image name="ic_link" width="77" height="77"/>
         <namedColor name="primary_color">
             <color red="0.32549019607843138" green="0.45098039215686275" blue="0.52941176470588236" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>

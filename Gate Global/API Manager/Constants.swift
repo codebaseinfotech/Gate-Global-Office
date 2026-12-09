@@ -39,4 +39,8 @@ enum APIEndPoint: String {
     case internalAttachmentsSearch = "v1/internal-attachments/search"
     // Steps
     case steps = "v1/steps"
+    // Sub-steps (update/delete via their own endpoint, separate from parent steps)
+    case substeps = "v1/substeps"
+    // Events
+    case events = "v1/events"
 }

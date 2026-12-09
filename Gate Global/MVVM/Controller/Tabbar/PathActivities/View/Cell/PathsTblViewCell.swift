@@ -21,13 +21,19 @@ class PathsTblViewCell: UITableViewCell {
 
     override func awakeFromNib() {
         super.awakeFromNib()
-        // Initialization code
     }
 
     override func setSelected(_ selected: Bool, animated: Bool) {
         super.setSelected(selected, animated: animated)
-
-        // Configure the view for the selected state
     }
-    
+
+    func configure(with path: PathModel) {
+        lblPathName.text = path.name
+        lblCompanyName.text = path.pathType.capitalized
+        lblName.text = path.creator.name
+        lblEmail.text = path.creator.email
+        lblNumber.text = "\(path.membersCount) member\(path.membersCount == 1 ? "" : "s")"
+        lblAddress.text = path.description ?? ""
+        lblBillboardUserName.text = path.creator.name
+    }
 }

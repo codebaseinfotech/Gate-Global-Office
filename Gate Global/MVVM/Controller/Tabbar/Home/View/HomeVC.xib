@@ -16,6 +16,15 @@
                 <outlet property="collectionVIewRecentSteps" destination="tWe-qw-EpC" id="EeD-Zr-l7w"/>
                 <outlet property="collectionViewUpcomingEvents" destination="VL4-FK-ZVm" id="TvQ-qb-1rd"/>
                 <outlet property="dayStreamHeightConst" destination="zy6-w3-OXn" id="Wa4-EV-NyZ"/>
+                <outlet property="imgTabEvents" destination="CBz-Gf-HQV" id="Hm2-xC-pGo"/>
+                <outlet property="imgTabHome" destination="uOM-w2-6mz" id="Hm1-xC-pGo"/>
+                <outlet property="imgTabPath" destination="cxY-nO-Bv2" id="Hm4-xC-pGo"/>
+                <outlet property="imgTabSteps" destination="6gg-AH-BF9" id="Hm3-xC-pGo"/>
+                <outlet property="lblTabEvents" destination="fka-sT-Tsq" id="Hm6-xC-pGo"/>
+                <outlet property="lblTabHome" destination="N77-nd-LKU" id="Hm5-xC-pGo"/>
+                <outlet property="lblTabPath" destination="HbK-D1-AEv" id="Hm8-xC-pGo"/>
+                <outlet property="lblTabSteps" destination="Amq-cE-7sd" id="Hm7-xC-pGo"/>
+                <outlet property="lblWelcomeBack" destination="cdF-o4-nz5" id="Hm9-xC-pGo"/>
                 <outlet property="tblViewDayStream" destination="9hd-uO-8vs" id="1zX-x3-WqB"/>
                 <outlet property="view" destination="i5M-Pr-FkT" id="sfx-zR-JGt"/>
             </connections>
@@ -370,7 +379,7 @@
                                                 <constraint firstAttribute="width" constant="25" id="gUO-Tu-gjo"/>
                                             </constraints>
                                         </imageView>
-                                        <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Message" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="fka-sT-Tsq">
+                                        <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Events" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="fka-sT-Tsq">
                                             <rect key="frame" x="5.6666666666666714" y="40" width="58" height="17"/>
                                             <fontDescription key="fontDescription" type="system" pointSize="14"/>
                                             <color key="textColor" white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
@@ -489,7 +498,7 @@
                                     <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
                                 </button>
                             </subviews>
-                            <color key="backgroundColor" name="primary_light_color"/>
+                            <color key="backgroundColor" red="0.44706" green="0.65098" blue="0.70588" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                             <constraints>
                                 <constraint firstAttribute="bottom" secondItem="kg2-p7-I73" secondAttribute="bottom" id="12M-hW-SYb"/>
                                 <constraint firstItem="kg2-p7-I73" firstAttribute="leading" secondItem="uiF-dJ-5c8" secondAttribute="leading" id="7MT-gU-7sn"/>

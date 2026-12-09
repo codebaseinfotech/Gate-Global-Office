@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="24506" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light"/>
+    <dependencies>
+        <deployment identifier="iOS"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="24504"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <objects>
+        <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner"/>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="-2" customClass="UIResponder"/>
+        <tableViewCell contentMode="scaleToFill" selectionStyle="none" indentationWidth="10" id="evc-00-cel" customClass="EventsTblViewCell" customModule="Gate_Global" customModuleProvider="target">
+            <rect key="frame" x="0.0" y="0.0" width="393" height="130"/>
+            <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+            <tableViewCellContentView key="contentView" opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" tableViewCell="evc-00-cel" id="evc-cv-01">
+                <rect key="frame" x="0.0" y="0.0" width="393" height="130"/>
+                <autoresizingMask key="autoresizingMask"/>
+                <subviews>
+                    <!-- Card view -->
+                    <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="evc-cd-vw">
+                        <rect key="frame" x="15" y="6" width="363" height="118"/>
+                        <subviews>
+                            <!-- Row 1: color dot + title -->
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="evc-dt-vw">
+                                <rect key="frame" x="12" y="12" width="10" height="10"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="10" id="evc-dt-w"/>
+                                    <constraint firstAttribute="height" constant="10" id="evc-dt-h"/>
+                                </constraints>
+                            </view>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Event Title" textAlignment="natural" lineBreakMode="tailTruncation" numberOfLines="2" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="evc-tt-lb">
+                                <rect key="frame" x="28" y="10" width="323" height="21"/>
+                                <fontDescription key="fontDescription" type="system" weight="medium" pointSize="14"/>
+                                <color key="textColor" red="0.0" green="0.0" blue="0.0" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                <nil key="highlightedColor"/>
+                            </label>
+                            <!-- Row 2: type chip + status chip -->
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="  Meeting  " textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="evc-tp-lb">
+                                <rect key="frame" x="12" y="40" width="70" height="18"/>
+                                <fontDescription key="fontDescription" type="system" pointSize="11"/>
+                                <color key="textColor" red="0.373" green="0.325" blue="0.129" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                <nil key="highlightedColor"/>
+                                <userDefinedRuntimeAttributes>
+                                    <userDefinedRuntimeAttribute type="number" keyPath="cornerRadius">
+                                        <real key="value" value="4"/>
+                                    </userDefinedRuntimeAttribute>
+                                </userDefinedRuntimeAttributes>
+                            </label>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="  Upcoming  " textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="evc-st-lb">
+                                <rect key="frame" x="236" y="40" width="115" height="18"/>
+                                <fontDescription key="fontDescription" type="system" pointSize="11"/>
+                                <color key="textColor" red="0.2" green="0.5" blue="0.8" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                <nil key="highlightedColor"/>
+                                <userDefinedRuntimeAttributes>
+                                    <userDefinedRuntimeAttribute type="number" keyPath="cornerRadius">
+                                        <real key="value" value="4"/>
+                                    </userDefinedRuntimeAttribute>
+                                </userDefinedRuntimeAttributes>
+                            </label>
+                            <!-- Row 3: date + time -->
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Dec 02, 2026" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="evc-dt-lb">
+                                <rect key="frame" x="12" y="68" width="120" height="17"/>
+                                <fontDescription key="fontDescription" type="system" weight="medium" pointSize="13"/>
+                                <color key="textColor" red="0.0" green="0.0" blue="0.0" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                <nil key="highlightedColor"/>
+                            </label>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="  10:00 AM - 11:00 AM  " textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="evc-tm-lb">
+                                <rect key="frame" x="140" y="68" width="170" height="17"/>
+                                <fontDescription key="fontDescription" type="system" pointSize="11"/>
+                                <color key="textColor" red="0.0" green="0.0" blue="0.0" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                <nil key="highlightedColor"/>
+                                <userDefinedRuntimeAttributes>
+                                    <userDefinedRuntimeAttribute type="number" keyPath="cornerRadius">
+                                        <real key="value" value="4"/>
+                                    </userDefinedRuntimeAttribute>
+                                </userDefinedRuntimeAttributes>
+                            </label>
+                            <!-- Divider -->
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="evc-dv-vw">
+                                <rect key="frame" x="12" y="93" width="339" height="1"/>
+                                <color key="backgroundColor" red="0.886" green="0.886" blue="0.886" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                <constraints>
+                                    <constraint firstAttribute="height" constant="1" id="evc-dv-h"/>
+                                </constraints>
+                            </view>
+                            <!-- Row 4: scope chips -->
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Path Name" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="evc-sc-lb">
+                                <rect key="frame" x="12" y="102" width="339" height="13"/>
+                                <fontDescription key="fontDescription" type="system" pointSize="11"/>
+                                <color key="textColor" red="0.5" green="0.5" blue="0.5" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                <nil key="highlightedColor"/>
+                            </label>
+                        </subviews>
+                        <color key="backgroundColor" white="1.0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                        <constraints>
+                            <constraint firstItem="evc-dt-vw" firstAttribute="top" secondItem="evc-cd-vw" secondAttribute="top" constant="15" id="evc-c1"/>
+                            <constraint firstItem="evc-dt-vw" firstAttribute="leading" secondItem="evc-cd-vw" secondAttribute="leading" constant="12" id="evc-c2"/>
+                            <constraint firstItem="evc-tt-lb" firstAttribute="centerY" secondItem="evc-dt-vw" secondAttribute="centerY" id="evc-c3"/>
+                            <constraint firstItem="evc-tt-lb" firstAttribute="leading" secondItem="evc-dt-vw" secondAttribute="trailing" constant="6" id="evc-c4"/>
+                            <constraint firstAttribute="trailing" secondItem="evc-tt-lb" secondAttribute="trailing" constant="12" id="evc-c5"/>
+                            <constraint firstItem="evc-tp-lb" firstAttribute="top" secondItem="evc-tt-lb" secondAttribute="bottom" constant="8" id="evc-c6"/>
+                            <constraint firstItem="evc-tp-lb" firstAttribute="leading" secondItem="evc-cd-vw" secondAttribute="leading" constant="12" id="evc-c7"/>
+                            <constraint firstItem="evc-st-lb" firstAttribute="centerY" secondItem="evc-tp-lb" secondAttribute="centerY" id="evc-c8"/>
+                            <constraint firstAttribute="trailing" secondItem="evc-st-lb" secondAttribute="trailing" constant="12" id="evc-c9"/>
+                            <constraint firstItem="evc-dt-lb" firstAttribute="top" secondItem="evc-tp-lb" secondAttribute="bottom" constant="10" id="evc-c10"/>
+                            <constraint firstItem="evc-dt-lb" firstAttribute="leading" secondItem="evc-cd-vw" secondAttribute="leading" constant="12" id="evc-c11"/>
+                            <constraint firstItem="evc-tm-lb" firstAttribute="centerY" secondItem="evc-dt-lb" secondAttribute="centerY" id="evc-c12"/>
+                            <constraint firstItem="evc-tm-lb" firstAttribute="leading" secondItem="evc-dt-lb" secondAttribute="trailing" constant="8" id="evc-c13"/>
+                            <constraint firstItem="evc-dv-vw" firstAttribute="top" secondItem="evc-dt-lb" secondAttribute="bottom" constant="8" id="evc-c14"/>
+                            <constraint firstItem="evc-dv-vw" firstAttribute="leading" secondItem="evc-cd-vw" secondAttribute="leading" constant="12" id="evc-c15"/>
+                            <constraint firstAttribute="trailing" secondItem="evc-dv-vw" secondAttribute="trailing" constant="12" id="evc-c16"/>
+                            <constraint firstItem="evc-sc-lb" firstAttribute="top" secondItem="evc-dv-vw" secondAttribute="bottom" constant="6" id="evc-c17"/>
+                            <constraint firstItem="evc-sc-lb" firstAttribute="leading" secondItem="evc-cd-vw" secondAttribute="leading" constant="12" id="evc-c18"/>
+                            <constraint firstAttribute="trailing" secondItem="evc-sc-lb" secondAttribute="trailing" constant="12" id="evc-c19"/>
+                            <constraint firstAttribute="bottom" secondItem="evc-sc-lb" secondAttribute="bottom" constant="8" id="evc-c20"/>
+                        </constraints>
+                        <userDefinedRuntimeAttributes>
+                            <userDefinedRuntimeAttribute type="number" keyPath="cornerRadius">
+                                <real key="value" value="10"/>
+                            </userDefinedRuntimeAttribute>
+                        </userDefinedRuntimeAttributes>
+                    </view>
+                </subviews>
+                <color key="backgroundColor" white="0.0" alpha="0.0" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                <constraints>
+                    <constraint firstItem="evc-cd-vw" firstAttribute="top" secondItem="evc-cv-01" secondAttribute="top" constant="6" id="evc-top"/>
+                    <constraint firstItem="evc-cd-vw" firstAttribute="leading" secondItem="evc-cv-01" secondAttribute="leading" constant="15" id="evc-lead"/>
+                    <constraint firstAttribute="trailing" secondItem="evc-cd-vw" secondAttribute="trailing" constant="15" id="evc-trail"/>
+                    <constraint firstAttribute="bottom" secondItem="evc-cd-vw" secondAttribute="bottom" constant="6" id="evc-bot"/>
+                </constraints>
+            </tableViewCellContentView>
+            <connections>
+                <outlet property="viewCard" destination="evc-cd-vw" id="evc-o1"/>
+                <outlet property="viewColorDot" destination="evc-dt-vw" id="evc-o2"/>
+                <outlet property="lblTitle" destination="evc-tt-lb" id="evc-o3"/>
+                <outlet property="lblEventType" destination="evc-tp-lb" id="evc-o4"/>
+                <outlet property="lblStatus" destination="evc-st-lb" id="evc-o5"/>
+                <outlet property="lblDate" destination="evc-dt-lb" id="evc-o6"/>
+                <outlet property="lblTime" destination="evc-tm-lb" id="evc-o7"/>
+                <outlet property="lblScope" destination="evc-sc-lb" id="evc-o8"/>
+                <outlet property="viewDivider" destination="evc-dv-vw" id="evc-o9"/>
+            </connections>
+        </tableViewCell>
+    </objects>
+</document>

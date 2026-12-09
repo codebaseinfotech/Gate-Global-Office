@@ -91,8 +91,7 @@ class OTPVerificationVC: UIViewController {
     }
     
     @IBAction func tappedBackToLogin(_ sender: Any) {
-        let vc = LoginVC()
-        navigationController?.pushViewController(vc, animated: true)
+        navigationController?.popViewController(animated: true)
     }
     
 }

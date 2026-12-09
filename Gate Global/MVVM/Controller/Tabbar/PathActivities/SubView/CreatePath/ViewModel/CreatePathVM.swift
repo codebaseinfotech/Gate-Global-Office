@@ -7,6 +7,12 @@
 
 import Foundation
 
+// MARK: - Generic Path Action Response
+struct CreatePathResponse: Codable {
+    let success: Bool?
+    let message: String?
+}
+
 // MARK: - Folder Response Models
 struct CreateFolderResponse: Codable {
     let success: Bool?
@@ -67,6 +73,15 @@ class CreatePathVM {
 
     var successDeleteAttachment: (() -> Void)?
     var failureDeleteAttachment: ((String) -> Void)?
+
+    var successUpdatePath: (() -> Void)?
+    var failureUpdatePath: ((String) -> Void)?
+
+    var successUpdateAttachment: (() -> Void)?
+    var failureUpdateAttachment: ((String) -> Void)?
+
+    var successGetEvents: (([EventItem]) -> Void)?
+    var failureGetEvents: ((String) -> Void)?
 
     var pathList: [PathModel] = []
     var pathDetails: PathDetails?
@@ -597,6 +612,67 @@ class CreatePathVM {
             } else {
                 self.failureDeleteAttachment?(response.message ?? "Failed to delete attachment")
             }
+        }
+    }
+
+    // MARK: - Update Path
+    func updatePath(pathId: Int, params: [String: Any]) {
+        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.request(
+            method: .put,
+            url: .paths,
+            parameters: params,
+            pathComponent: "/\(pathId)",
+            needUserToken: true,
+            responseType: CreatePathResponse.self,
+            parameterEncoding: .json
+        ) { [weak self] response, error, _ in
+            APIClient.sharedInstance.hideIndicator()
+            guard let self = self else { return }
+            if let error = error { self.failureUpdatePath?(error); return }
+            guard let response = response else { self.failureUpdatePath?("No response"); return }
+            if response.success == true { self.successUpdatePath?() }
+            else { self.failureUpdatePath?(response.message ?? "Failed") }
+        }
+    }
+
+    // MARK: - Update Attachment
+    func updateAttachment(attachmentId: Int, params: [String: Any]) {
+        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.request(
+            method: .put,
+            url: .attachments,
+            parameters: params,
+            pathComponent: "/\(attachmentId)",
+            needUserToken: true,
+            responseType: DeleteResponse.self,
+            parameterEncoding: .json
+        ) { [weak self] response, error, _ in
+            APIClient.sharedInstance.hideIndicator()
+            guard let self = self else { return }
+            if let error = error { self.failureUpdateAttachment?(error); return }
+            guard let response = response else { self.failureUpdateAttachment?("No response"); return }
+            if response.success == true { self.successUpdateAttachment?() }
+            else { self.failureUpdateAttachment?(response.message ?? "Failed") }
+        }
+    }
+
+    // MARK: - Get Events
+    func getEvents(type: String, id: Int) {
+        APIClient.sharedInstance.request(
+            method: .get,
+            url: .events,
+            parameters: ["\(type)_id": id],
+            pathComponent: "",
+            needUserToken: true,
+            responseType: EventsResponse.self,
+            parameterEncoding: .url
+        ) { [weak self] response, error, _ in
+            guard let self = self else { return }
+            if let error = error { self.failureGetEvents?(error); return }
+            guard let response = response else { self.failureGetEvents?("No response"); return }
+            if response.success { self.successGetEvents?(response.data?.events ?? []) }
+            else { self.failureGetEvents?(response.message) }
         }
     }
 

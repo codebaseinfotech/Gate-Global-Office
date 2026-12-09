@@ -12,6 +12,14 @@
     <objects>
         <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner" customClass="MyStepsVC" customModule="Gate_Global" customModuleProvider="target">
             <connections>
+                <outlet property="imgTabEvents" destination="zQP-9u-1ct" id="Ms2-xS-pGo"/>
+                <outlet property="imgTabHome" destination="FAD-ed-ujf" id="Ms1-xS-pGo"/>
+                <outlet property="imgTabPath" destination="pgT-qQ-p1x" id="Ms4-xS-pGo"/>
+                <outlet property="imgTabSteps" destination="QzQ-sU-GO3" id="Ms3-xS-pGo"/>
+                <outlet property="lblTabEvents" destination="bBy-98-CPY" id="Ms6-xS-pGo"/>
+                <outlet property="lblTabHome" destination="acE-vg-LHV" id="Ms5-xS-pGo"/>
+                <outlet property="lblTabPath" destination="YtD-mO-u0y" id="Ms8-xS-pGo"/>
+                <outlet property="lblTabSteps" destination="OfQ-xk-iFn" id="Ms7-xS-pGo"/>
                 <outlet property="tblViewMySteps" destination="Lkw-p3-fTf" id="MlD-Oq-ufD"/>
                 <outlet property="view" destination="i5M-Pr-FkT" id="sfx-zR-JGt"/>
             </connections>
@@ -316,7 +324,7 @@
                                                 <constraint firstAttribute="height" constant="25" id="rZG-AZ-fVV"/>
                                             </constraints>
                                         </imageView>
-                                        <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Message" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="bBy-98-CPY">
+                                        <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Events" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="bBy-98-CPY">
                                             <rect key="frame" x="5.6666666666666714" y="40" width="58" height="17"/>
                                             <fontDescription key="fontDescription" type="system" pointSize="14"/>
                                             <color key="textColor" white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
@@ -435,7 +443,7 @@
                                     <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
                                 </button>
                             </subviews>
-                            <color key="backgroundColor" name="primary_light_color"/>
+                            <color key="backgroundColor" red="0.44706" green="0.65098" blue="0.70588" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                             <constraints>
                                 <constraint firstItem="Lhf-v9-Ao5" firstAttribute="top" secondItem="kda-Uv-Tci" secondAttribute="top" id="7ml-BZ-DqS"/>
                                 <constraint firstItem="Lhf-v9-Ao5" firstAttribute="leading" secondItem="kda-Uv-Tci" secondAttribute="leading" id="87r-oi-TxM"/>

@@ -51,9 +51,10 @@ struct PathDetails: Codable {
     let membersCount: Int?
     let tracks: [Track]?
     let vault: Vault?
-    
+    let steps: [StepItem]?
+
     enum CodingKeys: String, CodingKey {
-        case id, name, description, directory, email, address, currency, contract, settings, creator, members, tracks, vault
+        case id, name, description, directory, email, address, currency, contract, settings, creator, members, tracks, vault, steps
         case pathType = "path_type"
         case pathLogo = "path_logo"
         case contactPersonName = "contact_person_name"
@@ -104,9 +105,10 @@ struct Track: Codable {
     let membersCount: Int?
     let vault: Vault?
     let destinations: [Destination]?
+    let steps: [StepItem]?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, description, order, members, vault, destinations
+        case id, name, description, order, members, vault, destinations, steps
         case colorTagId = "color_tag_id"
         case membersCount = "members_count"
     }
@@ -122,9 +124,10 @@ struct Destination: Codable {
     let members: [Member]?
     let membersCount: Int?
     let vault: Vault?
+    let steps: [StepItem]?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, description, order, members, vault
+        case id, name, description, order, members, vault, steps
         case colorTagId = "color_tag_id"
         case membersCount = "members_count"
     }

@@ -61,6 +61,23 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
     @IBOutlet weak var lblBreadcrumb: UILabel!
     @IBOutlet weak var btnBreadcrumbBack: UIButton!
 
+    // Path Steps
+    @IBOutlet weak var tblPathSteps: UITableView!
+    @IBOutlet weak var lblNoSteps: UILabel!
+    @IBOutlet weak var heightConstPathSteps: NSLayoutConstraint!
+    @IBOutlet weak var heightConstStepsSection: NSLayoutConstraint!
+
+    // Path Events
+    @IBOutlet weak var tblPathEvents: UITableView!
+    @IBOutlet weak var lblNoEvents: UILabel!
+    @IBOutlet weak var heightConstPathEvents: NSLayoutConstraint!
+    @IBOutlet weak var heightConstEventsSection: NSLayoutConstraint!
+
+    var pathStepItems: [StepItem] = []
+    var pathEventItems: [EventItem] = []
+    private var trackSteps: [String: [StepItem]] = [:]
+    private var destinationSteps: [String: [StepItem]] = [:]
+
     var createPathVM = CreatePathVM()
     
     // MARK: - View Cycle
@@ -81,7 +98,18 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
         setupPathTypeDropDown()
         setupPopups()
         setupPathVault()
+        setupPathStepsTable()
+        setupPathEventsTable()
         setUpUser()
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        // Refresh steps/events when returning from step/event screens
+        if createPathVM.pathId > 0 {
+            refreshStepsForCurrentScope()
+            loadEventsForCurrentScope()
+        }
     }
 
     @IBAction func tappedBreadcrumbBack() {
@@ -127,7 +155,8 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
                 members: [],
                 membersCount: 0,
                 vault: nil,
-                destinations: []
+                destinations: [],
+                steps: []
             )
 
             self.viewTrackNamePopUp.trackName = [allData] + (self.createPathVM.pathDetails?.tracks ?? [])
@@ -140,7 +169,8 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
                 colorTagId: 0,
                 members: [],
                 membersCount: 0,
-                vault: nil
+                vault: nil,
+                steps: []
             )
 
             let trackDetails = self.createPathVM.pathDetails?.tracks?.first(where: { $0.id == self.createPathVM.track_id })
@@ -152,7 +182,8 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
 
             // Load vault data from API response
             self.loadVaultFromPathDetails()
-
+            self.loadStepsFromDetail()
+            self.loadEventsForCurrentScope()
             self.collectionViewMembersList.reloadData()
         }
         createPathVM.failurePathDetails = { msg in
@@ -307,6 +338,57 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
         showPopup(viewDestinationPopUp)
     }
     
+    @IBAction func tappedAddStep(_ sender: Any) {
+        guard let pathName = txtPathName.text,
+              !pathName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            setUpMakeToast(msg: "Please select path name")
+            return
+        }
+        guard let target = createPathVM.getCurrentTarget() else {
+            setUpMakeToast(msg: "Please select path name")
+            return
+        }
+        let targetName: String
+        switch target.type {
+        case "destination":
+            let d = txtDestination.text?.trimmingCharacters(in: .whitespaces) ?? ""
+            targetName = d.isEmpty ? pathName : d
+        case "track":
+            let t = txtTrackName.text?.trimmingCharacters(in: .whitespaces) ?? ""
+            targetName = t.isEmpty ? pathName : t
+        default:
+            targetName = pathName
+        }
+        let vc = UpdateStepVC(mode: .create(
+            targetType: target.type,
+            targetId: target.id,
+            targetName: targetName
+        ))
+        navigationController?.pushViewController(vc, animated: true)
+    }
+
+    @IBAction func tappedAddEvent(_ sender: Any) {
+        guard let pathName = txtPathName.text,
+              !pathName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            setUpMakeToast(msg: "Please select path name")
+            return
+        }
+        guard let target = createPathVM.getCurrentTarget() else {
+            setUpMakeToast(msg: "Please select path name")
+            return
+        }
+        let trackName = txtTrackName.text?.trimmingCharacters(in: .whitespaces)
+        let destName = txtDestination.text?.trimmingCharacters(in: .whitespaces)
+        let vc = CreateEventVC(mode: .create(
+            targetType: target.type,
+            targetId: target.id,
+            pathName: pathName,
+            trackName: trackName?.isEmpty == false ? trackName : nil,
+            destinationName: destName?.isEmpty == false ? destName : nil
+        ))
+        navigationController?.pushViewController(vc, animated: true)
+    }
+
     @IBAction func tappedAddAttachment(_ sender: Any) {
         guard let pathName = txtPathName.text,
               !pathName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -514,8 +596,9 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
 
             case .addNewDestination:
                 self.txtDestination.text = value
-                // Track destination_id for proper target resolution
                 self.createPathVM.destination_id = id
+                self.refreshStepsForCurrentScope()
+                self.loadEventsForCurrentScope()
             }
 
             popup.isHidden = true
@@ -570,6 +653,99 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
         tblPathVault?.separatorStyle = .none
 
         loadSampleVaultData()
+    }
+
+    func setupPathStepsTable() {
+        tblPathSteps.register(UINib(nibName: "MyStepsTblViewCell", bundle: nil), forCellReuseIdentifier: "MyStepsTblViewCell")
+        tblPathSteps.dataSource = self
+        tblPathSteps.delegate = self
+        tblPathSteps.separatorStyle = .none
+        tblPathSteps.isScrollEnabled = false
+        updateStepsUI()
+    }
+
+    func setupPathEventsTable() {
+        tblPathEvents.dataSource = self
+        tblPathEvents.delegate = self
+        tblPathEvents.separatorStyle = .none
+        tblPathEvents.isScrollEnabled = false
+        updateEventsUI()
+    }
+
+    func updateStepsUI() {
+        let hasSteps = !pathStepItems.isEmpty
+        lblNoSteps?.isHidden = hasSteps
+        tblPathSteps?.isHidden = !hasSteps
+        let rowH: CGFloat = 80
+        let tableH: CGFloat = hasSteps ? CGFloat(pathStepItems.count) * rowH : 0
+        heightConstPathSteps?.constant = tableH
+        heightConstStepsSection?.constant = 150 + (hasSteps ? tableH : 0)
+        tblPathSteps?.reloadData()
+    }
+
+    func updateEventsUI() {
+        let hasEvents = !pathEventItems.isEmpty
+        lblNoEvents?.isHidden = hasEvents
+        tblPathEvents?.isHidden = !hasEvents
+        let rowH: CGFloat = 60
+        let tableH: CGFloat = hasEvents ? CGFloat(pathEventItems.count) * rowH : 0
+        heightConstPathEvents?.constant = tableH
+        heightConstEventsSection?.constant = 150 + (hasEvents ? tableH : 0)
+        tblPathEvents?.reloadData()
+    }
+
+    func loadStepsFromDetail() {
+        guard let details = createPathVM.pathDetails else { return }
+        // Store steps per scope
+        pathStepItems = details.steps ?? []
+        trackSteps = [:]
+        destinationSteps = [:]
+        details.tracks?.forEach { track in
+            if let name = track.name {
+                trackSteps[name] = track.steps ?? []
+                track.destinations?.forEach { dest in
+                    if let dname = dest.name {
+                        destinationSteps["\(name)::\(dname)"] = dest.steps ?? []
+                    }
+                }
+            }
+        }
+        refreshStepsForCurrentScope()
+    }
+
+    func refreshStepsForCurrentScope() {
+        let trackName = txtTrackName.text ?? ""
+        let destName = txtDestination.text ?? ""
+        if createPathVM.destination_id > 0, !destName.isEmpty, destName != "All" {
+            let key = "\(trackName)::\(destName)"
+            pathStepItems = destinationSteps[key] ?? []
+        } else if createPathVM.track_id > 0, !trackName.isEmpty, trackName != "All" {
+            pathStepItems = trackSteps[trackName] ?? []
+        } else {
+            pathStepItems = createPathVM.pathDetails?.steps ?? []
+        }
+        updateStepsUI()
+    }
+
+    func loadEventsForCurrentScope() {
+        guard let target = createPathVM.getCurrentTarget() else {
+            pathEventItems = []
+            updateEventsUI()
+            return
+        }
+        createPathVM.successGetEvents = { [weak self] events in
+            DispatchQueue.main.async {
+                self?.pathEventItems = events
+                self?.updateEventsUI()
+            }
+        }
+        createPathVM.failureGetEvents = { [weak self] _ in
+            DispatchQueue.main.async {
+                self?.pathEventItems = []
+                self?.updateEventsUI()
+            }
+        }
+        createPathVM.getEvents(type: target.type, id: target.id)
     }
 
     func loadSampleVaultData() {
@@ -823,9 +999,9 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
 extension CreatePathVC: UITableViewDataSource, UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        if tableView == tblPathVault {
-            return vaultDisplayItems.count
-        }
+        if tableView == tblPathVault { return vaultDisplayItems.count }
+        if tableView == tblPathSteps { return pathStepItems.count }
+        if tableView == tblPathEvents { return pathEventItems.count }
         return 0
     }
 
@@ -837,23 +1013,39 @@ extension CreatePathVC: UITableViewDataSource, UITableViewDelegate {
             cell.delegate = self
             return cell
         }
+        if tableView == tblPathSteps {
+            let cell = tableView.dequeueReusableCell(withIdentifier: "MyStepsTblViewCell", for: indexPath) as! MyStepsTblViewCell
+            cell.configure(with: pathStepItems[indexPath.row])
+            return cell
+        }
+        if tableView == tblPathEvents {
+            let cell = UITableViewCell(style: .subtitle, reuseIdentifier: "EventCell")
+            let event = pathEventItems[indexPath.row]
+            cell.textLabel?.text = event.title ?? "Event"
+            cell.detailTextLabel?.text = event.displayDate
+            cell.textLabel?.font = UIFont.systemFont(ofSize: 14, weight: .medium)
+            cell.selectionStyle = .none
+            return cell
+        }
         return UITableViewCell()
     }
 
     func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
-        if tableView == tblPathVault {
-            return 50
-        }
+        if tableView == tblPathVault { return 50 }
         return UITableView.automaticDimension
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
         if tableView == tblPathVault {
             let item = vaultDisplayItems[indexPath.row]
-            // If it's a file (image, pdf, document), open preview
             if item.type == .image || item.type == .pdf || item.type == .document || item.type == .file {
                 viewFile(item)
             }
+        } else if tableView == tblPathSteps {
+            let step = pathStepItems[indexPath.row]
+            let vc = UpdateStepVC(mode: .update(step: step))
+            navigationController?.pushViewController(vc, animated: true)
         }
     }
 }

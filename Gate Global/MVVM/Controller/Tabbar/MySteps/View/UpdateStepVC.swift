@@ -8,6 +8,7 @@ import UIKit
 enum UpdateStepMode {
     case update(step: StepItem)
     case createSubStep(parent: StepItem)
+    case create(targetType: String, targetId: Int, targetName: String)
 }
 
 class UpdateStepVC: UIViewController {  
@@ -76,7 +77,7 @@ class UpdateStepVC: UIViewController {
         self.mode = mode
         switch mode {
         case .update(let step): self.selectedStatusApi = step.status ?? "pending"
-        case .createSubStep: self.selectedStatusApi = "pending"
+        case .createSubStep, .create: self.selectedStatusApi = "pending"
         }
         super.init(nibName: nil, bundle: nil)
     }
@@ -123,6 +124,9 @@ class UpdateStepVC: UIViewController {
             btnAction.setTitle("Update", for: .normal)
         case .createSubStep:
             lblTitle.text = "Create Sub Step"
+            btnAction.setTitle("Create", for: .normal)
+        case .create:
+            lblTitle.text = "Create Step"
             btnAction.setTitle("Create", for: .normal)
         }
 
@@ -933,6 +937,8 @@ class UpdateStepVC: UIViewController {
 
         case .createSubStep(let parent):
             lblStepFor.text = parent.name ?? "—"
+        case .create(_, _, let targetName):
+            lblStepFor.text = targetName
         }
     }
 
@@ -1042,12 +1048,41 @@ class UpdateStepVC: UIViewController {
         switch mode {
         case .update(let step):
             guard let stepId = step.id else { return }
-            viewModel.updateStep(stepId: stepId, params: params)
+            if step.parentId != nil {
+                viewModel.updateSubStep(subStepId: stepId, params: params)
+            } else {
+                viewModel.updateStep(stepId: stepId, params: params)
+            }
         case .createSubStep(let parent):
             guard let parentId = parent.id else { return }
             if let type = parent.steppable?.type { params["steppable_type"] = type }
             if let steppableId = parent.steppable?.id { params["steppable_id"] = steppableId }
             viewModel.createSubStep(parentId: parentId, params: params)
+
+        case .create(let targetType, let targetId, _):
+            var strParams: [String: String] = [
+                "steppable_type": targetType,
+                "steppable_id": "\(targetId)",
+                "name": name,
+                "description": isDescPlaceholder ? "" : (tvDescription.text ?? ""),
+                "status": selectedStatusApi,
+                "hashtag": txtHashtag.text?.trimmingCharacters(in: .whitespaces) ?? "",
+                "repeat_frequency": selectedRepeatApi,
+                "repeat_enabled": selectedRepeatApi != "never" ? "true" : "false",
+                "auto_calendar_reminder": calendarEnabled ? "true" : "false",
+                "is_flagged": "false"
+            ]
+            if let m = selectedAlertMinutes { strParams["alert_1_minutes"] = "\(m)" }
+            if let m = selectedSecondAlertMinutes { strParams["alert_2_minutes"] = "\(m)" }
+            if let date = selectedDate {
+                let iso = ISO8601DateFormatter()
+                iso.formatOptions = [.withInternetDateTime]
+                strParams["due_at"] = iso.string(from: date)
+            }
+            for (i, userId) in selectedUsers.compactMap({ $0.userId }).enumerated() {
+                strParams["assigned_users[\(i)]"] = "\(userId)"
+            }
+            viewModel.createStep(params: strParams, files: [])
         }
     }
 
@@ -1117,8 +1152,9 @@ class UpdateStepVC: UIViewController {
     @objc private func tappedInternalAttachment() {
         let picker = VaultPickerVC()
         switch mode {
-        case .update(let step):       picker.pathId = step.steppable?.id
-        case .createSubStep(let p):   picker.pathId = p.steppable?.id
+        case .update(let step):                 picker.pathId = step.steppable?.id
+        case .createSubStep(let p):             picker.pathId = p.steppable?.id
+        case .create(_, let targetId, _):       picker.pathId = targetId
         }
         picker.onFilesSelected = { [weak self] files in
             guard let self = self else { return }

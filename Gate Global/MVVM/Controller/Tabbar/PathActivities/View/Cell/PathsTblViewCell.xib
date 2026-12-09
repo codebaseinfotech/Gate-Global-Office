@@ -94,7 +94,7 @@
                                             <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="QkW-7f-uwn">
                                                 <rect key="frame" x="0.0" y="0.0" width="260" height="27.333333333333332"/>
                                                 <subviews>
-                                                    <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="ic_userProfile" translatesAutoresizingMaskIntoConstraints="NO" id="Hw8-Zy-fpc">
+                                                    <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="ic_name_card" translatesAutoresizingMaskIntoConstraints="NO" id="Hw8-Zy-fpc">
                                                         <rect key="frame" x="5" y="4.6666666666666856" width="18" height="18"/>
                                                         <constraints>
                                                             <constraint firstAttribute="height" constant="18" id="jdw-qI-fXp"/>
@@ -398,7 +398,7 @@
         <image name="ic_email" width="112" height="86"/>
         <image name="ic_link" width="77" height="77"/>
         <image name="ic_location" width="86" height="112"/>
-        <image name="ic_userProfile" width="112" height="81"/>
+        <image name="ic_name_card" width="120" height="120"/>
         <namedColor name="primary_color">
             <color red="0.32549019607843138" green="0.45098039215686275" blue="0.52941176470588236" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
         </namedColor>

@@ -357,10 +357,10 @@
                                                                             <stackView opaque="NO" contentMode="scaleToFill" distribution="fillEqually" spacing="1" translatesAutoresizingMaskIntoConstraints="NO" id="pLT-AJ-hPA">
                                                                                 <rect key="frame" x="0.0" y="0.0" width="17" height="17"/>
                                                                                 <subviews>
-                                                                                    <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="ic_user" translatesAutoresizingMaskIntoConstraints="NO" id="yli-23-4sg">
+                                                                                    <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="user_icon_red" translatesAutoresizingMaskIntoConstraints="NO" id="yli-23-4sg">
                                                                                         <rect key="frame" x="0.0" y="0.0" width="17" height="17"/>
                                                                                     </imageView>
-                                                                                    <imageView hidden="YES" clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="ic_user" translatesAutoresizingMaskIntoConstraints="NO" id="bqx-mv-FIZ">
+                                                                                    <imageView hidden="YES" clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="user_icon_red" translatesAutoresizingMaskIntoConstraints="NO" id="bqx-mv-FIZ">
                                                                                         <rect key="frame" x="0.0" y="0.0" width="0.0" height="17"/>
                                                                                     </imageView>
                                                                                 </subviews>
@@ -466,6 +466,9 @@
                 <constraint firstAttribute="bottom" secondItem="LD8-hU-9ob" secondAttribute="bottom" id="llX-QC-4LN"/>
             </constraints>
             <connections>
+                <outlet property="imgUser1" destination="yli-23-4sg" id="AA00000000000000000000B1"/>
+                <outlet property="imgUser2" destination="bqx-mv-FIZ" id="AA00000000000000000000B2"/>
+                <outlet property="lblAssignedUsers" destination="g5m-FT-XqX" id="AA00000000000000000000B3"/>
                 <outlet property="lblDueDate" destination="ZQR-z1-LsM" id="DeB-DQ-nZl"/>
                 <outlet property="lblPath" destination="4ab-eG-GCA" id="oza-43-xGZ"/>
                 <outlet property="lblStepName" destination="n73-Ya-pWN" id="TfN-dY-60A"/>
@@ -477,7 +480,7 @@
     <resources>
         <image name="ic_downArrow" width="44" height="25"/>
         <image name="ic_link" width="77" height="77"/>
-        <image name="ic_user" width="90" height="90"/>
+        <image name="user_icon_red" width="91" height="91"/>
         <namedColor name="primary_color">
             <color red="0.32549019607843138" green="0.45098039215686275" blue="0.52941176470588236" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
         </namedColor>

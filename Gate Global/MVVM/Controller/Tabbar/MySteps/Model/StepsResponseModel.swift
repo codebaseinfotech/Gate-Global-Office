@@ -20,27 +20,63 @@ struct StepItem: Codable {
     let name: String?
     let description: String?
     let status: String?
+    let priority: String?
+    let isFlagged: Bool?
     let dueAt: String?
+    let completedAt: String?
     let hashtag: String?
-    let parentId: Int?
-    let assignedUsers: [StepAssignedUser]?
-    let attachments: [StepAttachment]?
-    let steppable: StepSteppable?
-    let substeps: [StepItem]?
-    let repeatFrequency: String?
+    let isOverdue: Bool?
+    let hasTime: Bool?
     let alert1Minutes: Int?
     let alert2Minutes: Int?
+    let repeatEnabled: Bool?
+    let repeatFrequency: String?
     let autoCalendarReminder: Bool?
+    let steppableType: String?
+    let steppableId: Int?
+    let parentId: Int?
+    let order: Int?
+    let substeps: [StepItem]?
+    let assignedUsers: [StepAssignedUser]?
+    let attachments: [StepAttachment]?
+    let folders: [StepFolder]?
+    let steppable: StepSteppable?
+    let createdAt: String?
+    let updatedAt: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, description, status, hashtag, attachments, steppable, substeps
+        case id, name, description, status, priority, hashtag, attachments, steppable, substeps, folders, order
+        case isFlagged = "is_flagged"
         case dueAt = "due_at"
+        case completedAt = "completed_at"
+        case isOverdue = "is_overdue"
+        case hasTime = "has_time"
         case parentId = "parent_id"
         case assignedUsers = "assigned_users"
+        case repeatEnabled = "repeat_enabled"
         case repeatFrequency = "repeat_frequency"
         case alert1Minutes = "alert_1_minutes"
         case alert2Minutes = "alert_2_minutes"
         case autoCalendarReminder = "auto_calendar_reminder"
+        case steppableType = "steppable_type"
+        case steppableId = "steppable_id"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
+
+    /// Returns a copy of the step with only the status replaced.
+    func withStatus(_ newStatus: String) -> StepItem {
+        StepItem(
+            id: id, name: name, description: description, status: newStatus,
+            priority: priority, isFlagged: isFlagged, dueAt: dueAt,
+            completedAt: completedAt, hashtag: hashtag, isOverdue: isOverdue,
+            hasTime: hasTime, alert1Minutes: alert1Minutes, alert2Minutes: alert2Minutes,
+            repeatEnabled: repeatEnabled, repeatFrequency: repeatFrequency,
+            autoCalendarReminder: autoCalendarReminder, steppableType: steppableType,
+            steppableId: steppableId, parentId: parentId, order: order,
+            substeps: substeps, assignedUsers: assignedUsers, attachments: attachments,
+            folders: folders, steppable: steppable, createdAt: createdAt, updatedAt: updatedAt
+        )
     }
 
     var statusLabel: String {
@@ -106,6 +142,11 @@ struct StepAttachment: Codable {
     var displayName: String {
         return documentName ?? fileName ?? ""
     }
+}
+
+struct StepFolder: Codable {
+    let id: Int?
+    let name: String?
 }
 
 struct StepSteppable: Codable {

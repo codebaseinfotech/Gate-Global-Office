@@ -39,6 +39,14 @@
                 <outlet property="viewTrackNamePopUp" destination="zPb-K2-cR0" id="sMd-ys-rRN"/>
                 <outlet property="lblBreadcrumb" destination="zjH-rL-Ig3" id="conn-breadcrumb"/>
                 <outlet property="btnBreadcrumbBack" destination="breadcrumb-back-btn" id="conn-breadcrumb-back"/>
+                <outlet property="tblPathSteps" destination="PTS-tv-ct1" id="conn-tbl-steps"/>
+                <outlet property="lblNoSteps" destination="PTS-ns-ct1" id="conn-lbl-nosteps"/>
+                <outlet property="heightConstPathSteps" destination="PTS-tvh-ct1" id="conn-h-steps"/>
+                <outlet property="heightConstStepsSection" destination="PTS-sech-ct1" id="conn-h-stepssec"/>
+                <outlet property="tblPathEvents" destination="PEV-tv-ct1" id="conn-tbl-events"/>
+                <outlet property="lblNoEvents" destination="PEV-ne-ct1" id="conn-lbl-noevents"/>
+                <outlet property="heightConstPathEvents" destination="PEV-tvh-ct1" id="conn-h-events"/>
+                <outlet property="heightConstEventsSection" destination="PEV-sech-ct1" id="conn-h-eventssec"/>
             </connections>
         </placeholder>
         <placeholder placeholderIdentifier="IBFirstResponder" id="-2" customClass="UIResponder"/>
@@ -951,8 +959,52 @@
                                                 </userDefinedRuntimeAttribute>
                                             </userDefinedRuntimeAttributes>
                                         </view>
+                                        <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="AS1-ad-stp">
+                                            <rect key="frame" x="107" y="110" width="140" height="40"/>
+                                            <subviews>
+                                                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="plus.circle.fill" catalog="system" translatesAutoresizingMaskIntoConstraints="NO" id="AS2-im-stp">
+                                                    <rect key="frame" x="15" y="13" width="15" height="15"/>
+                                                    <color key="tintColor" white="0.0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                                                    <constraints>
+                                                        <constraint firstAttribute="height" constant="15" id="AS5-ih-stp"/>
+                                                        <constraint firstAttribute="width" constant="15" id="AS6-iw-stp"/>
+                                                    </constraints>
+                                                </imageView>
+                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Add Step" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="AS3-lb-stp">
+                                                    <rect key="frame" x="38" y="13" width="80" height="13"/>
+                                                    <fontDescription key="fontDescription" type="system" weight="medium" pointSize="11"/>
+                                                    <nil key="textColor"/>
+                                                    <nil key="highlightedColor"/>
+                                                </label>
+                                                <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="AS4-bt-stp">
+                                                    <rect key="frame" x="0.0" y="0.0" width="140" height="40"/>
+                                                    <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
+                                                    <connections>
+                                                        <action selector="tappedAddStep:" destination="-1" eventType="touchUpInside" id="AS7-ac-stp"/>
+                                                    </connections>
+                                                </button>
+                                            </subviews>
+                                            <color key="backgroundColor" systemColor="systemYellowColor"/>
+                                            <constraints>
+                                                <constraint firstAttribute="height" constant="40" id="AS8-ht-stp"/>
+                                                <constraint firstItem="AS4-bt-stp" firstAttribute="leading" secondItem="AS1-ad-stp" secondAttribute="leading" id="AS9-bl-stp"/>
+                                                <constraint firstAttribute="trailing" secondItem="AS4-bt-stp" secondAttribute="trailing" id="ASa-bt-stp"/>
+                                                <constraint firstItem="AS4-bt-stp" firstAttribute="top" secondItem="AS1-ad-stp" secondAttribute="top" id="ASb-bt-stp"/>
+                                                <constraint firstAttribute="bottom" secondItem="AS4-bt-stp" secondAttribute="bottom" id="ASc-bt-stp"/>
+                                                <constraint firstItem="AS2-im-stp" firstAttribute="centerY" secondItem="AS1-ad-stp" secondAttribute="centerY" id="ASd-cy-stp"/>
+                                                <constraint firstItem="AS2-im-stp" firstAttribute="leading" secondItem="AS1-ad-stp" secondAttribute="leading" constant="15" id="ASe-il-stp"/>
+                                                <constraint firstItem="AS3-lb-stp" firstAttribute="leading" secondItem="AS2-im-stp" secondAttribute="trailing" constant="8" id="ASf-ll-stp"/>
+                                                <constraint firstItem="AS3-lb-stp" firstAttribute="centerY" secondItem="AS2-im-stp" secondAttribute="centerY" id="ASg-lc-stp"/>
+                                                <constraint firstAttribute="trailing" secondItem="AS3-lb-stp" secondAttribute="trailing" constant="15" id="ASh-lt-stp"/>
+                                            </constraints>
+                                            <userDefinedRuntimeAttributes>
+                                                <userDefinedRuntimeAttribute type="number" keyPath="cornerRadius">
+                                                    <real key="value" value="20"/>
+                                                </userDefinedRuntimeAttribute>
+                                            </userDefinedRuntimeAttributes>
+                                        </view>
                                         <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="6Sa-sJ-bTk">
-                                            <rect key="frame" x="10" y="110" width="333" height="350"/>
+                                            <rect key="frame" x="10" y="160" width="333" height="350"/>
                                             <subviews>
                                                 <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="hJW-k8-aUN">
                                                     <rect key="frame" x="0.0" y="0.0" width="333" height="50"/>
@@ -1045,8 +1097,11 @@
                                         <constraint firstItem="1MC-9a-Dds" firstAttribute="top" secondItem="ayM-hV-hzS" secondAttribute="bottom" constant="10" id="Buk-xG-pyk"/>
                                         <constraint firstAttribute="trailing" secondItem="ayM-hV-hzS" secondAttribute="trailing" id="G6s-nN-a4E"/>
                                         <constraint firstItem="FTf-TX-p8A" firstAttribute="top" secondItem="ayM-hV-hzS" secondAttribute="bottom" constant="10" id="HPy-xN-FMH"/>
-                                        <constraint firstAttribute="height" constant="470" id="Hgi-80-bfa"/>
-                                        <constraint firstItem="6Sa-sJ-bTk" firstAttribute="top" secondItem="1MC-9a-Dds" secondAttribute="bottom" constant="10" id="aGZ-Tg-rIN"/>
+                                        <constraint firstAttribute="height" constant="510" id="Hgi-80-bfa"/>
+                                        <constraint firstItem="AS1-ad-stp" firstAttribute="top" secondItem="1MC-9a-Dds" secondAttribute="bottom" constant="10" id="aGZ-Tg-rIN"/>
+                                        <constraint firstItem="6Sa-sJ-bTk" firstAttribute="top" secondItem="AS1-ad-stp" secondAttribute="bottom" constant="10" id="ASi-tp-stp"/>
+                                        <constraint firstItem="AS1-ad-stp" firstAttribute="centerX" secondItem="gZa-Ev-7zu" secondAttribute="centerX" id="ASj-cx-stp"/>
+                                        <constraint firstItem="AS1-ad-stp" firstAttribute="width" constant="140" id="ASk-wd-stp"/>
                                         <constraint firstItem="1MC-9a-Dds" firstAttribute="leading" secondItem="gZa-Ev-7zu" secondAttribute="leading" constant="10" id="dgO-eO-fcv"/>
                                         <constraint firstAttribute="bottom" secondItem="6Sa-sJ-bTk" secondAttribute="bottom" constant="10" id="fVp-ow-JJe"/>
                                         <constraint firstItem="ayM-hV-hzS" firstAttribute="top" secondItem="gZa-Ev-7zu" secondAttribute="top" id="kVT-6f-rdM"/>
@@ -1118,6 +1173,216 @@
                                         </userDefinedRuntimeAttribute>
                                     </userDefinedRuntimeAttributes>
                                 </view>
+                                <!-- Path Steps Section -->
+                                <view clipsSubviews="YES" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="PTS-se-ct1">
+                                    <rect key="frame" x="20" y="1900" width="353" height="200"/>
+                                    <subviews>
+                                        <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="PTS-hd-ct1">
+                                            <rect key="frame" x="0" y="0" width="353" height="50"/>
+                                            <subviews>
+                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Path Steps" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="PTS-lb-ct1">
+                                                    <rect key="frame" x="15" y="14" width="120" height="22"/>
+                                                    <fontDescription key="fontDescription" type="boldSystem" pointSize="18"/>
+                                                    <color key="textColor" white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                                                    <nil key="highlightedColor"/>
+                                                </label>
+                                            </subviews>
+                                            <color key="backgroundColor" name="primary_color"/>
+                                            <constraints>
+                                                <constraint firstAttribute="height" constant="50" id="PTS-hh-ct1"/>
+                                                <constraint firstItem="PTS-lb-ct1" firstAttribute="centerY" secondItem="PTS-hd-ct1" secondAttribute="centerY" id="PTS-cy-ct1"/>
+                                                <constraint firstItem="PTS-lb-ct1" firstAttribute="leading" secondItem="PTS-hd-ct1" secondAttribute="leading" constant="15" id="PTS-ll-ct1"/>
+                                            </constraints>
+                                        </view>
+                                        <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="PTS-ab-ct1">
+                                            <rect key="frame" x="107" y="60" width="140" height="40"/>
+                                            <subviews>
+                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="center" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Add Step  +" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="PTS-tl-ct1">
+                                                    <rect key="frame" x="0" y="0" width="160" height="40"/>
+                                                    <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="13"/>
+                                                    <color key="textColor" white="0.0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                                                    <nil key="highlightedColor"/>
+                                                </label>
+                                                <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="PTS-bt-ct1">
+                                                    <rect key="frame" x="0.0" y="0.0" width="160" height="40"/>
+                                                    <connections>
+                                                        <action selector="tappedAddStep:" destination="-1" eventType="touchUpInside" id="PTS-ac-ct1"/>
+                                                    </connections>
+                                                </button>
+                                            </subviews>
+                                            <color key="backgroundColor" systemColor="systemYellowColor"/>
+                                            <constraints>
+                                                <constraint firstAttribute="height" constant="40" id="PTS-ht-ct1"/>
+                                                <constraint firstItem="PTS-bt-ct1" firstAttribute="leading" secondItem="PTS-ab-ct1" secondAttribute="leading" id="PTS-bl-ct1"/>
+                                                <constraint firstAttribute="trailing" secondItem="PTS-bt-ct1" secondAttribute="trailing" id="PTS-br-ct1"/>
+                                                <constraint firstItem="PTS-bt-ct1" firstAttribute="top" secondItem="PTS-ab-ct1" secondAttribute="top" id="PTS-bt2-ct1"/>
+                                                <constraint firstAttribute="bottom" secondItem="PTS-bt-ct1" secondAttribute="bottom" id="PTS-bb-ct1"/>
+                                                <constraint firstItem="PTS-tl-ct1" firstAttribute="leading" secondItem="PTS-ab-ct1" secondAttribute="leading" id="PTS-tll-ct1"/>
+                                                <constraint firstAttribute="trailing" secondItem="PTS-tl-ct1" secondAttribute="trailing" id="PTS-tlt-ct1"/>
+                                                <constraint firstItem="PTS-tl-ct1" firstAttribute="centerY" secondItem="PTS-ab-ct1" secondAttribute="centerY" id="PTS-tlc-ct1"/>
+                                            </constraints>
+                                            <userDefinedRuntimeAttributes>
+                                                <userDefinedRuntimeAttribute type="number" keyPath="cornerRadius">
+                                                    <real key="value" value="20"/>
+                                                </userDefinedRuntimeAttribute>
+                                            </userDefinedRuntimeAttributes>
+                                        </view>
+                                        <tableView clipsSubviews="YES" contentMode="scaleToFill" alwaysBounceVertical="NO" showsHorizontalScrollIndicator="NO" style="plain" separatorStyle="none" rowHeight="-1" estimatedRowHeight="-1" sectionHeaderHeight="-1" estimatedSectionHeaderHeight="-1" sectionFooterHeight="-1" estimatedSectionFooterHeight="-1" translatesAutoresizingMaskIntoConstraints="NO" id="PTS-tv-ct1">
+                                            <rect key="frame" x="0" y="110" width="353" height="0"/>
+                                            <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                                            <constraints>
+                                                <constraint firstAttribute="height" constant="0" id="PTS-tvh-ct1"/>
+                                            </constraints>
+                                            <connections>
+                                                <outlet property="dataSource" destination="-1" id="PTS-ds-ct1"/>
+                                                <outlet property="delegate" destination="-1" id="PTS-dl-ct1"/>
+                                            </connections>
+                                        </tableView>
+                                        <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="No steps yet" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="PTS-ns-ct1">
+                                            <rect key="frame" x="0" y="115" width="353" height="30"/>
+                                            <fontDescription key="fontDescription" type="system" pointSize="13"/>
+                                            <color key="textColor" systemColor="secondaryLabelColor"/>
+                                            <nil key="highlightedColor"/>
+                                        </label>
+                                    </subviews>
+                                    <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                                    <constraints>
+                                        <constraint firstAttribute="height" constant="150" id="PTS-sech-ct1"/>
+                                        <constraint firstItem="PTS-hd-ct1" firstAttribute="top" secondItem="PTS-se-ct1" secondAttribute="top" id="PTS-ht2-ct1"/>
+                                        <constraint firstItem="PTS-hd-ct1" firstAttribute="leading" secondItem="PTS-se-ct1" secondAttribute="leading" id="PTS-hl-ct1"/>
+                                        <constraint firstAttribute="trailing" secondItem="PTS-hd-ct1" secondAttribute="trailing" id="PTS-hr-ct1"/>
+                                        <constraint firstItem="PTS-ab-ct1" firstAttribute="top" secondItem="PTS-hd-ct1" secondAttribute="bottom" constant="10" id="PTS-at-ct1"/>
+                                        <constraint firstItem="PTS-ab-ct1" firstAttribute="centerX" secondItem="PTS-se-ct1" secondAttribute="centerX" id="PTS-ac2-ct1"/>
+                                        <constraint firstItem="PTS-ab-ct1" firstAttribute="width" constant="160" id="PTS-aw-ct1"/>
+                                        <constraint firstItem="PTS-tv-ct1" firstAttribute="top" secondItem="PTS-ab-ct1" secondAttribute="bottom" constant="10" id="PTS-tvt-ct1"/>
+                                        <constraint firstItem="PTS-tv-ct1" firstAttribute="leading" secondItem="PTS-se-ct1" secondAttribute="leading" id="PTS-tvl-ct1"/>
+                                        <constraint firstAttribute="trailing" secondItem="PTS-tv-ct1" secondAttribute="trailing" id="PTS-tvr-ct1"/>
+                                        <constraint firstItem="PTS-ns-ct1" firstAttribute="top" secondItem="PTS-ab-ct1" secondAttribute="bottom" constant="10" id="PTS-nst-ct1"/>
+                                        <constraint firstItem="PTS-ns-ct1" firstAttribute="leading" secondItem="PTS-se-ct1" secondAttribute="leading" id="PTS-nsl-ct1"/>
+                                        <constraint firstAttribute="trailing" secondItem="PTS-ns-ct1" secondAttribute="trailing" id="PTS-nsr-ct1"/>
+                                    </constraints>
+                                    <userDefinedRuntimeAttributes>
+                                        <userDefinedRuntimeAttribute type="number" keyPath="cornerRadius">
+                                            <real key="value" value="10"/>
+                                        </userDefinedRuntimeAttribute>
+                                        <userDefinedRuntimeAttribute type="number" keyPath="borderWidth">
+                                            <real key="value" value="1"/>
+                                        </userDefinedRuntimeAttribute>
+                                        <userDefinedRuntimeAttribute type="color" keyPath="borderColor">
+                                            <color key="value" systemColor="systemGray4Color"/>
+                                        </userDefinedRuntimeAttribute>
+                                    </userDefinedRuntimeAttributes>
+                                </view>
+                                <!-- Path Events Section -->
+                                <view clipsSubviews="YES" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="PEV-se-ct1">
+                                    <rect key="frame" x="20" y="2120" width="353" height="200"/>
+                                    <subviews>
+                                        <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="PEV-hd-ct1">
+                                            <rect key="frame" x="0" y="0" width="353" height="50"/>
+                                            <subviews>
+                                                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="calendar" catalog="system" translatesAutoresizingMaskIntoConstraints="NO" id="PEV-ic-ct1">
+                                                    <rect key="frame" x="15" y="15" width="20" height="20"/>
+                                                    <color key="tintColor" white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                                                    <constraints>
+                                                        <constraint firstAttribute="height" constant="22" id="PEV-ih-ct1"/>
+                                                        <constraint firstAttribute="width" constant="22" id="PEV-iw-ct1"/>
+                                                    </constraints>
+                                                </imageView>
+                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Path Events" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="PEV-lb-ct1">
+                                                    <rect key="frame" x="47" y="14" width="120" height="22"/>
+                                                    <fontDescription key="fontDescription" type="boldSystem" pointSize="18"/>
+                                                    <color key="textColor" white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                                                    <nil key="highlightedColor"/>
+                                                </label>
+                                            </subviews>
+                                            <color key="backgroundColor" name="primary_color"/>
+                                            <constraints>
+                                                <constraint firstAttribute="height" constant="50" id="PEV-hh-ct1"/>
+                                                <constraint firstItem="PEV-ic-ct1" firstAttribute="centerY" secondItem="PEV-hd-ct1" secondAttribute="centerY" id="PEV-icy-ct1"/>
+                                                <constraint firstItem="PEV-ic-ct1" firstAttribute="leading" secondItem="PEV-hd-ct1" secondAttribute="leading" constant="15" id="PEV-il-ct1"/>
+                                                <constraint firstItem="PEV-lb-ct1" firstAttribute="leading" secondItem="PEV-ic-ct1" secondAttribute="trailing" constant="10" id="PEV-lbl-ct1"/>
+                                                <constraint firstItem="PEV-lb-ct1" firstAttribute="centerY" secondItem="PEV-hd-ct1" secondAttribute="centerY" id="PEV-lcy-ct1"/>
+                                            </constraints>
+                                        </view>
+                                        <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="PEV-ab-ct1">
+                                            <rect key="frame" x="107" y="60" width="140" height="40"/>
+                                            <subviews>
+                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="center" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="+  Add Event" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="PEV-tl-ct1">
+                                                    <rect key="frame" x="0" y="0" width="160" height="40"/>
+                                                    <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="13"/>
+                                                    <color key="textColor" white="0.0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                                                    <nil key="highlightedColor"/>
+                                                </label>
+                                                <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="PEV-bt-ct1">
+                                                    <rect key="frame" x="0.0" y="0.0" width="160" height="40"/>
+                                                    <connections>
+                                                        <action selector="tappedAddEvent:" destination="-1" eventType="touchUpInside" id="PEV-ac-ct1"/>
+                                                    </connections>
+                                                </button>
+                                            </subviews>
+                                            <color key="backgroundColor" systemColor="systemYellowColor"/>
+                                            <constraints>
+                                                <constraint firstAttribute="height" constant="40" id="PEV-ht-ct1"/>
+                                                <constraint firstItem="PEV-bt-ct1" firstAttribute="leading" secondItem="PEV-ab-ct1" secondAttribute="leading" id="PEV-bl-ct1"/>
+                                                <constraint firstAttribute="trailing" secondItem="PEV-bt-ct1" secondAttribute="trailing" id="PEV-br-ct1"/>
+                                                <constraint firstItem="PEV-bt-ct1" firstAttribute="top" secondItem="PEV-ab-ct1" secondAttribute="top" id="PEV-bt2-ct1"/>
+                                                <constraint firstAttribute="bottom" secondItem="PEV-bt-ct1" secondAttribute="bottom" id="PEV-bb-ct1"/>
+                                                <constraint firstItem="PEV-tl-ct1" firstAttribute="leading" secondItem="PEV-ab-ct1" secondAttribute="leading" id="PEV-tll-ct1"/>
+                                                <constraint firstAttribute="trailing" secondItem="PEV-tl-ct1" secondAttribute="trailing" id="PEV-tlt-ct1"/>
+                                                <constraint firstItem="PEV-tl-ct1" firstAttribute="centerY" secondItem="PEV-ab-ct1" secondAttribute="centerY" id="PEV-tlc-ct1"/>
+                                            </constraints>
+                                            <userDefinedRuntimeAttributes>
+                                                <userDefinedRuntimeAttribute type="number" keyPath="cornerRadius">
+                                                    <real key="value" value="20"/>
+                                                </userDefinedRuntimeAttribute>
+                                            </userDefinedRuntimeAttributes>
+                                        </view>
+                                        <tableView clipsSubviews="YES" contentMode="scaleToFill" alwaysBounceVertical="NO" showsHorizontalScrollIndicator="NO" style="plain" separatorStyle="none" rowHeight="-1" estimatedRowHeight="-1" sectionHeaderHeight="-1" estimatedSectionHeaderHeight="-1" sectionFooterHeight="-1" estimatedSectionFooterHeight="-1" translatesAutoresizingMaskIntoConstraints="NO" id="PEV-tv-ct1">
+                                            <rect key="frame" x="0" y="110" width="353" height="0"/>
+                                            <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                                            <constraints>
+                                                <constraint firstAttribute="height" constant="0" id="PEV-tvh-ct1"/>
+                                            </constraints>
+                                            <connections>
+                                                <outlet property="dataSource" destination="-1" id="PEV-ds-ct1"/>
+                                                <outlet property="delegate" destination="-1" id="PEV-dl-ct1"/>
+                                            </connections>
+                                        </tableView>
+                                        <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="No events yet" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="PEV-ne-ct1">
+                                            <rect key="frame" x="0" y="115" width="353" height="30"/>
+                                            <fontDescription key="fontDescription" type="system" pointSize="13"/>
+                                            <color key="textColor" systemColor="secondaryLabelColor"/>
+                                            <nil key="highlightedColor"/>
+                                        </label>
+                                    </subviews>
+                                    <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                                    <constraints>
+                                        <constraint firstAttribute="height" constant="150" id="PEV-sech-ct1"/>
+                                        <constraint firstItem="PEV-hd-ct1" firstAttribute="top" secondItem="PEV-se-ct1" secondAttribute="top" id="PEV-ht2-ct1"/>
+                                        <constraint firstItem="PEV-hd-ct1" firstAttribute="leading" secondItem="PEV-se-ct1" secondAttribute="leading" id="PEV-hl-ct1"/>
+                                        <constraint firstAttribute="trailing" secondItem="PEV-hd-ct1" secondAttribute="trailing" id="PEV-hr-ct1"/>
+                                        <constraint firstItem="PEV-ab-ct1" firstAttribute="top" secondItem="PEV-hd-ct1" secondAttribute="bottom" constant="10" id="PEV-at-ct1"/>
+                                        <constraint firstItem="PEV-ab-ct1" firstAttribute="centerX" secondItem="PEV-se-ct1" secondAttribute="centerX" id="PEV-ac2-ct1"/>
+                                        <constraint firstItem="PEV-ab-ct1" firstAttribute="width" constant="160" id="PEV-aw-ct1"/>
+                                        <constraint firstItem="PEV-tv-ct1" firstAttribute="top" secondItem="PEV-ab-ct1" secondAttribute="bottom" constant="10" id="PEV-tvt-ct1"/>
+                                        <constraint firstItem="PEV-tv-ct1" firstAttribute="leading" secondItem="PEV-se-ct1" secondAttribute="leading" id="PEV-tvl-ct1"/>
+                                        <constraint firstAttribute="trailing" secondItem="PEV-tv-ct1" secondAttribute="trailing" id="PEV-tvr-ct1"/>
+                                        <constraint firstItem="PEV-ne-ct1" firstAttribute="top" secondItem="PEV-ab-ct1" secondAttribute="bottom" constant="10" id="PEV-net-ct1"/>
+                                        <constraint firstItem="PEV-ne-ct1" firstAttribute="leading" secondItem="PEV-se-ct1" secondAttribute="leading" id="PEV-nel-ct1"/>
+                                        <constraint firstAttribute="trailing" secondItem="PEV-ne-ct1" secondAttribute="trailing" id="PEV-ner-ct1"/>
+                                    </constraints>
+                                    <userDefinedRuntimeAttributes>
+                                        <userDefinedRuntimeAttribute type="number" keyPath="cornerRadius">
+                                            <real key="value" value="10"/>
+                                        </userDefinedRuntimeAttribute>
+                                        <userDefinedRuntimeAttribute type="number" keyPath="borderWidth">
+                                            <real key="value" value="1"/>
+                                        </userDefinedRuntimeAttribute>
+                                        <userDefinedRuntimeAttribute type="color" keyPath="borderColor">
+                                            <color key="value" systemColor="systemGray4Color"/>
+                                        </userDefinedRuntimeAttribute>
+                                    </userDefinedRuntimeAttributes>
+                                </view>
                             </subviews>
                             <color key="backgroundColor" white="0.0" alpha="0.0" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
                             <constraints>
@@ -1126,11 +1391,17 @@
                                 <constraint firstAttribute="trailing" secondItem="gZa-Ev-7zu" secondAttribute="trailing" constant="20" id="Qy2-a3-nQg"/>
                                 <constraint firstAttribute="trailing" secondItem="Uxu-r3-34x" secondAttribute="trailing" constant="20" id="eIY-3S-dhz"/>
                                 <constraint firstItem="HhK-RI-nxJ" firstAttribute="leading" secondItem="nc6-Ag-U7h" secondAttribute="leading" constant="20" id="hMf-J2-UNY"/>
-                                <constraint firstAttribute="bottom" secondItem="Uxu-r3-34x" secondAttribute="bottom" constant="20" id="oTQ-0o-LGe"/>
                                 <constraint firstItem="HhK-RI-nxJ" firstAttribute="top" secondItem="nc6-Ag-U7h" secondAttribute="top" constant="10" id="rVn-l7-JR7"/>
                                 <constraint firstItem="gZa-Ev-7zu" firstAttribute="top" secondItem="HhK-RI-nxJ" secondAttribute="bottom" constant="22" id="tXh-tm-bx7"/>
                                 <constraint firstAttribute="trailing" secondItem="HhK-RI-nxJ" secondAttribute="trailing" constant="20" id="vGR-i3-sgq"/>
                                 <constraint firstItem="Uxu-r3-34x" firstAttribute="top" secondItem="gZa-Ev-7zu" secondAttribute="bottom" constant="22" id="zfM-z8-Ecb"/>
+                                <constraint firstItem="PTS-se-ct1" firstAttribute="leading" secondItem="nc6-Ag-U7h" secondAttribute="leading" constant="20" id="PTS-lead-nc6"/>
+                                <constraint firstAttribute="trailing" secondItem="PTS-se-ct1" secondAttribute="trailing" constant="20" id="PTS-trail-nc6"/>
+                                <constraint firstItem="PTS-se-ct1" firstAttribute="top" secondItem="Uxu-r3-34x" secondAttribute="bottom" constant="22" id="PTS-top-nc6"/>
+                                <constraint firstItem="PEV-se-ct1" firstAttribute="leading" secondItem="nc6-Ag-U7h" secondAttribute="leading" constant="20" id="PEV-lead-nc6"/>
+                                <constraint firstAttribute="trailing" secondItem="PEV-se-ct1" secondAttribute="trailing" constant="20" id="PEV-trail-nc6"/>
+                                <constraint firstItem="PEV-se-ct1" firstAttribute="top" secondItem="PTS-se-ct1" secondAttribute="bottom" constant="22" id="PEV-top-nc6"/>
+                                <constraint firstAttribute="bottom" secondItem="PEV-se-ct1" secondAttribute="bottom" constant="20" id="oTQ-0o-LGe"/>
                             </constraints>
                         </view>
                     </subviews>

@@ -8,19 +8,50 @@ import UIKit
 class MyStepsVC: UIViewController {
 
     @IBOutlet weak var tblViewMySteps: UITableView!
+    @IBOutlet weak var lblTabHome: UILabel!
+    @IBOutlet weak var lblTabEvents: UILabel!
+    @IBOutlet weak var lblTabSteps: UILabel!
+    @IBOutlet weak var lblTabPath: UILabel!
+    @IBOutlet weak var imgTabHome: UIImageView!
+    @IBOutlet weak var imgTabEvents: UIImageView!
+    @IBOutlet weak var imgTabSteps: UIImageView!
+    @IBOutlet weak var imgTabPath: UIImageView!
 
     private let viewModel = MyStepsVM()
     private var steps: [StepItem] = []
+    private var pgWelcomeLbl: UILabel?
+    private var pgInitialsLbl: UILabel?
 
     override func viewDidLoad() {
         super.viewDidLoad()
         setupTableView()
         bindViewModel()
+        [imgTabHome, imgTabEvents, imgTabSteps, imgTabPath].forEach {
+            $0?.image = $0?.image?.withRenderingMode(.alwaysTemplate)
+        }
+        let (w, i) = installAndroidHeader(sideMenuAction: #selector(clickedSideMenu(_:)))
+        pgWelcomeLbl = w
+        pgInitialsLbl = i
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        navigationController?.setNavigationBarHidden(true, animated: false)
+        updateAndroidHeaderUser(welcome: pgWelcomeLbl, initials: pgInitialsLbl)
+        highlightActiveTab(index: 2)
         viewModel.fetchSteps()
+    }
+
+    private func highlightActiveTab(index: Int) {
+        let gold = UIColor(named: "primary_light_color") ?? UIColor(red: 0.898, green: 0.784, blue: 0.314, alpha: 1)
+        let white = UIColor.white
+        let labels = [lblTabHome, lblTabEvents, lblTabSteps, lblTabPath]
+        let icons  = [imgTabHome, imgTabEvents, imgTabSteps, imgTabPath]
+        for i in 0..<labels.count {
+            let active = i == index
+            labels[i]?.textColor = active ? gold : white
+            icons[i]?.tintColor  = active ? gold : white
+        }
     }
 
     private func setupTableView() {
@@ -99,7 +130,10 @@ class MyStepsVC: UIViewController {
         self.navigationController?.pushViewController(vc, animated: false)
     }
 
-    @IBAction func clickedMessageTab(_ sender: Any) {}
+    @IBAction func clickedMessageTab(_ sender: Any) {
+        let vc = EventsVC()
+        self.navigationController?.pushViewController(vc, animated: false)
+    }
 
     @IBAction func clickedSideMenu(_ sender: Any) {
         showSideMenu()
@@ -124,24 +158,7 @@ extension MyStepsVC: UITableViewDelegate, UITableViewDataSource {
 
         cell.onStatusSelected = { [weak self] apiValue in
             guard let self = self, let stepId = self.steps[indexPath.row].id else { return }
-            let step = self.steps[indexPath.row]
-            self.steps[indexPath.row] = StepItem(
-                id: step.id,
-                name: step.name,
-                description: step.description,
-                status: apiValue,
-                dueAt: step.dueAt,
-                hashtag: step.hashtag,
-                parentId: step.parentId,
-                assignedUsers: step.assignedUsers,
-                attachments: step.attachments,
-                steppable: step.steppable,
-                substeps: step.substeps,
-                repeatFrequency: step.repeatFrequency,
-                alert1Minutes: step.alert1Minutes,
-                alert2Minutes: step.alert2Minutes,
-                autoCalendarReminder: step.autoCalendarReminder
-            )
+            self.steps[indexPath.row] = self.steps[indexPath.row].withStatus(apiValue)
             self.viewModel.updateStepStatus(stepId: stepId, status: apiValue)
         }
 

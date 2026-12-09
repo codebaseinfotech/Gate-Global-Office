@@ -12,6 +12,14 @@
     <objects>
         <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner" customClass="PathActivitiesVC" customModule="Gate_Global" customModuleProvider="target">
             <connections>
+                <outlet property="imgTabEvents" destination="RMw-fd-mOg" id="Pt2-xE-mGo"/>
+                <outlet property="imgTabHome" destination="gzl-EF-WGI" id="Pt1-xE-mGo"/>
+                <outlet property="imgTabPath" destination="tV4-gv-JRJ" id="Pt4-xE-mGo"/>
+                <outlet property="imgTabSteps" destination="NPb-qd-3fg" id="Pt3-xE-mGo"/>
+                <outlet property="lblTabEvents" destination="vsG-C1-W7N" id="Pt6-xE-mGo"/>
+                <outlet property="lblTabHome" destination="zIQ-jD-e2K" id="Pt5-xE-mGo"/>
+                <outlet property="lblTabPath" destination="HOM-SO-BPK" id="Pt8-xE-mGo"/>
+                <outlet property="lblTabSteps" destination="WAX-wf-fLL" id="Pt7-xE-mGo"/>
                 <outlet property="tblViewPaths" destination="mrz-SU-U2d" id="xhi-nI-oSQ"/>
                 <outlet property="view" destination="i5M-Pr-FkT" id="sfx-zR-JGt"/>
             </connections>
@@ -319,7 +327,7 @@
                                                 <constraint firstAttribute="width" constant="25" id="eu7-4C-2JL"/>
                                             </constraints>
                                         </imageView>
-                                        <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Message" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="vsG-C1-W7N">
+                                        <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Events" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="vsG-C1-W7N">
                                             <rect key="frame" x="5.6666666666666714" y="40" width="58" height="17"/>
                                             <fontDescription key="fontDescription" type="system" pointSize="14"/>
                                             <color key="textColor" white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
@@ -438,7 +446,7 @@
                                     <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
                                 </button>
                             </subviews>
-                            <color key="backgroundColor" name="primary_light_color"/>
+                            <color key="backgroundColor" red="0.44706" green="0.65098" blue="0.70588" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                             <constraints>
                                 <constraint firstAttribute="height" constant="75" id="3Xw-lG-OrQ"/>
                                 <constraint firstItem="qLc-3j-ZIo" firstAttribute="centerY" secondItem="YxH-Xt-8ai" secondAttribute="centerY" id="7Oq-6f-jjm"/>

@@ -46,21 +46,31 @@ class LoginVC: UIViewController {
     
     @IBAction func clickedLogin(_ sender: Any) {
         guard let email = txtEmail.text, !email.isEmpty else {
-            setUpMakeToast(msg: "Enter email")
+            setUpMakeToast(msg: "Please enter your email address")
             return
         }
-        
+
+        guard isValidEmail(email) else {
+            setUpMakeToast(msg: "Please enter a valid email address")
+            return
+        }
+
         guard let password = txtPassword.text, !password.isEmpty else {
-            setUpMakeToast(msg: "Enter password")
+            setUpMakeToast(msg: "Please enter your password")
             return
         }
-        
+
         if password.count < 6 {
             setUpMakeToast(msg: "Password must be at least 6 characters")
             return
         }
-        
+
         viewModel.callLoginAPI(email: email, password: password)
+    }
+
+    private func isValidEmail(_ email: String) -> Bool {
+        let pattern = "[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}"
+        return NSPredicate(format: "SELF MATCHES %@", pattern).evaluate(with: email)
     }
     
     @IBAction func clickedGoogle(_ sender: Any) {
