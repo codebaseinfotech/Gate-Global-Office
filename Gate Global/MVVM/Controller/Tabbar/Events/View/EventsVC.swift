@@ -658,6 +658,11 @@ extension EventsVC: UITableViewDelegate, UITableViewDataSource {
                 })
                 self.present(alert, animated: true)
             }
+            cell.onMeetingLinkClick = {
+                guard let link = event.meeting?.link, !link.isEmpty,
+                      let url = URL(string: link) else { return }
+                UIApplication.shared.open(url)
+            }
         }
         return cell
     }

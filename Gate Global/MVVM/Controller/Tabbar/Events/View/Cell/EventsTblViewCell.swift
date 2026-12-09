@@ -21,6 +21,7 @@ class EventsTblViewCell: UITableViewCell {
     var onResultClick: (() -> Void)?
     var onDownloadClick: (() -> Void)?
     var onDeleteClick: (() -> Void)?
+    var onMeetingLinkClick: (() -> Void)?
 
     // Avatars row (between date row and divider)
     private let avatarsStack = UIStackView()
@@ -135,6 +136,8 @@ class EventsTblViewCell: UITableViewCell {
         lblMeetingLink.font = UIFont.systemFont(ofSize: 12)
         lblMeetingLink.textColor = tealColor
         lblMeetingLink.isHidden = true
+        lblMeetingLink.isUserInteractionEnabled = true
+        lblMeetingLink.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(meetingLinkTapped)))
         lblMeetingLink.translatesAutoresizingMaskIntoConstraints = false
         viewCard.addSubview(lblMeetingLink)
         NSLayoutConstraint.activate([
@@ -557,6 +560,10 @@ class EventsTblViewCell: UITableViewCell {
 
     @objc private func usersTapped() {
         onResultClick?()
+    }
+
+    @objc private func meetingLinkTapped() {
+        onMeetingLinkClick?()
     }
 
     @objc private func downloadTapped() {
