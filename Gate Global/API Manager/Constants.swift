@@ -43,4 +43,10 @@ enum APIEndPoint: String {
     case substeps = "v1/substeps"
     // Events
     case events = "v1/events"
+    // Event types (Meeting / Reminder / Vote)
+    case eventTypes = "v1/events/types"
+    // Color tags for event colour picker
+    case colorTags = "v1/color-tags"
+    // Calendar view  (GET ?from=&to=&path_id=&track_id=&destination_id=)
+    case calendarEvents = "v1/events/calendar"
 }

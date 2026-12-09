@@ -52,6 +52,8 @@ class UpdateStepVC: UIViewController {
     private let btnDueDate = UIButton(type: .system)
     private let btnStatus = UIButton(type: .system)
     private let txtHashtag = UITextField()
+    private var hashtags: [String] = []
+    private weak var hashtagChipsStack: UIStackView?
     private let btnRepeat = UIButton(type: .system)
     private let btnAlert = UIButton(type: .system)
     private let btnSecondAlert = UIButton(type: .system)
@@ -205,7 +207,22 @@ class UpdateStepVC: UIViewController {
         if let subStepsCard = subStepsCard { pinCard(subStepsCard) }
         pinCard(attachmentCard)
         pinCard(userCard)
-        userCard.bottomAnchor.constraint(equalTo: scrollContent.bottomAnchor, constant: -100).isActive = true
+
+        // Delete Step button — only in update mode for top-level steps
+        if case .update(let step) = mode, step.parentId == nil {
+            let deleteBtn = UIButton(type: .system)
+            deleteBtn.setTitle("Delete Step", for: .normal)
+            deleteBtn.setTitleColor(.white, for: .normal)
+            deleteBtn.titleLabel?.font = .boldSystemFont(ofSize: 15)
+            deleteBtn.backgroundColor = UIColor.systemRed
+            deleteBtn.layer.cornerRadius = 10
+            deleteBtn.contentEdgeInsets = UIEdgeInsets(top: 14, left: 24, bottom: 14, right: 24)
+            deleteBtn.addTarget(self, action: #selector(tappedDeleteStep), for: .touchUpInside)
+            pinCard(deleteBtn, topConstant: 20)
+        }
+
+        userCard.bottomAnchor.constraint(lessThanOrEqualTo: scrollContent.bottomAnchor, constant: -100).isActive = true
+        previousAnchor.constraint(equalTo: scrollContent.bottomAnchor, constant: -32).isActive = true
     }
 
     // MARK: - Section Card Builder
@@ -315,11 +332,8 @@ class UpdateStepVC: UIViewController {
         btnStatus.addTarget(self, action: #selector(tappedStatus), for: .touchUpInside)
         stack.addArrangedSubview(buildLabeledField(label: "Status", control: wrapButtonInBox(btnStatus)))
 
-        // Hashtag
-        stack.addArrangedSubview(buildLabeledField(
-            label: "Hashtag",
-            control: wrapInBorderedBox(makeTextField(txtHashtag, placeholder: "#tag"))
-        ))
+        // Hashtag (chip-style input)
+        stack.addArrangedSubview(buildLabeledField(label: "Hashtag", control: buildHashtagChipsField()))
 
         // Repeat
         styleInputButton(btnRepeat, placeholder: "Never")
@@ -654,6 +668,18 @@ class UpdateStepVC: UIViewController {
         navigationController?.pushViewController(vc, animated: true)
     }
 
+    @objc private func tappedDeleteStep() {
+        guard case .update(let step) = mode, let stepId = step.id else { return }
+        let alert = UIAlertController(title: "Delete Step",
+            message: "Are you sure you want to delete this step?",
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+            self?.viewModel.deleteStep(stepId: stepId)
+        })
+        present(alert, animated: true)
+    }
+
     @objc private func tappedDeleteSubStep(_ sender: UIButton) {
         let subStepId = sender.tag
         let alert = UIAlertController(title: "Delete Sub Step",
@@ -884,7 +910,11 @@ class UpdateStepVC: UIViewController {
                 tvDescription.textColor = darkTextColor
                 isDescPlaceholder = false
             }
-            txtHashtag.text = step.hashtag ?? ""
+            let rawHashtag = step.hashtag ?? ""
+            hashtags = rawHashtag.components(separatedBy: CharacterSet(charactersIn: ", "))
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty && $0 != "#" }
+            rebuildHashtagChips()
             selectedStatusApi = step.status ?? "pending"
             btnStatus.setTitle(step.statusLabel, for: .normal)
             btnStatus.setTitleColor(darkTextColor, for: .normal)
@@ -1010,9 +1040,15 @@ class UpdateStepVC: UIViewController {
                     self.subStepsBodyStack?.removeArrangedSubview(rowView)
                     rowView.removeFromSuperview()
                     self.subStepRowViews.removeValue(forKey: deletedId)
+                    self.pendingDeleteSubStepId = nil
+                    self.showToast("Sub step deleted.")
+                } else {
+                    // Top-level step deleted
+                    self.showToast("Step deleted.")
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                        self.navigationController?.popViewController(animated: true)
+                    }
                 }
-                self.pendingDeleteSubStepId = nil
-                self.showToast("Sub step deleted.")
             }
         }
     }
@@ -1030,7 +1066,7 @@ class UpdateStepVC: UIViewController {
             "name": name,
             "description": isDescPlaceholder ? "" : (tvDescription.text ?? ""),
             "status": selectedStatusApi,
-            "hashtag": txtHashtag.text?.trimmingCharacters(in: .whitespaces) ?? "",
+            "hashtag": hashtagsString(),
             "repeat_frequency": selectedRepeatApi,
             "repeat_enabled": selectedRepeatApi != "never",
             "auto_calendar_reminder": calendarEnabled,
@@ -1066,7 +1102,7 @@ class UpdateStepVC: UIViewController {
                 "name": name,
                 "description": isDescPlaceholder ? "" : (tvDescription.text ?? ""),
                 "status": selectedStatusApi,
-                "hashtag": txtHashtag.text?.trimmingCharacters(in: .whitespaces) ?? "",
+                "hashtag": hashtagsString(),
                 "repeat_frequency": selectedRepeatApi,
                 "repeat_enabled": selectedRepeatApi != "never" ? "true" : "false",
                 "auto_calendar_reminder": calendarEnabled ? "true" : "false",
@@ -1373,6 +1409,125 @@ class UpdateStepVC: UIViewController {
     private var placeholderColor: UIColor { UIColor(red: 0.67, green: 0.67, blue: 0.67, alpha: 1) }
     private var darkTextColor: UIColor { UIColor(red: 0.13, green: 0.16, blue: 0.19, alpha: 1) }
 
+    // MARK: - Hashtag Chips
+
+    private func buildHashtagChipsField() -> UIView {
+        let container = UIView()
+        container.layer.borderColor = UIColor(red: 0.8, green: 0.8, blue: 0.8, alpha: 1).cgColor
+        container.layer.borderWidth = 1
+        container.layer.cornerRadius = 6
+
+        let vStack = UIStackView()
+        vStack.axis = .vertical
+        vStack.spacing = 6
+        vStack.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(vStack)
+
+        // Chips row (wrapping horizontal stack)
+        let chipsStack = UIStackView()
+        chipsStack.axis = .horizontal
+        chipsStack.spacing = 6
+        chipsStack.alignment = .center
+        chipsStack.distribution = .fill
+        // Store reference for rebuilds
+        self.hashtagChipsStack = chipsStack
+
+        // Input field
+        txtHashtag.placeholder = "Type & press space or return"
+        txtHashtag.font = .systemFont(ofSize: 14)
+        txtHashtag.borderStyle = .none
+        txtHashtag.returnKeyType = .done
+        txtHashtag.addTarget(self, action: #selector(hashtagEditingChanged), for: .editingChanged)
+        txtHashtag.delegate = self
+
+        vStack.addArrangedSubview(chipsStack)
+        vStack.addArrangedSubview(txtHashtag)
+
+        NSLayoutConstraint.activate([
+            vStack.topAnchor.constraint(equalTo: container.topAnchor, constant: 8),
+            vStack.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
+            vStack.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -12),
+            vStack.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -8),
+            txtHashtag.heightAnchor.constraint(equalToConstant: 28),
+        ])
+
+        rebuildHashtagChips()
+        return container
+    }
+
+    private func rebuildHashtagChips() {
+        guard let stack = hashtagChipsStack else { return }
+        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for (i, tag) in hashtags.enumerated() {
+            let chip = makeHashtagChip(tag, index: i)
+            stack.addArrangedSubview(chip)
+        }
+        stack.isHidden = hashtags.isEmpty
+    }
+
+    private func makeHashtagChip(_ tag: String, index: Int) -> UIView {
+        let chip = UIView()
+        chip.backgroundColor = tealColor.withAlphaComponent(0.15)
+        chip.layer.cornerRadius = 12
+        chip.layer.borderWidth = 1
+        chip.layer.borderColor = tealColor.withAlphaComponent(0.5).cgColor
+
+        let lbl = UILabel()
+        lbl.text = tag.hasPrefix("#") ? tag : "#\(tag)"
+        lbl.font = .systemFont(ofSize: 12)
+        lbl.textColor = tealColor
+        lbl.translatesAutoresizingMaskIntoConstraints = false
+        chip.addSubview(lbl)
+
+        let xBtn = UIButton(type: .system)
+        xBtn.setTitle("×", for: .normal)
+        xBtn.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+        xBtn.setTitleColor(tealColor, for: .normal)
+        xBtn.tag = index
+        xBtn.addTarget(self, action: #selector(removeHashtag(_:)), for: .touchUpInside)
+        xBtn.translatesAutoresizingMaskIntoConstraints = false
+        chip.addSubview(xBtn)
+
+        NSLayoutConstraint.activate([
+            lbl.leadingAnchor.constraint(equalTo: chip.leadingAnchor, constant: 8),
+            lbl.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
+            xBtn.leadingAnchor.constraint(equalTo: lbl.trailingAnchor, constant: 2),
+            xBtn.trailingAnchor.constraint(equalTo: chip.trailingAnchor, constant: -6),
+            xBtn.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
+            xBtn.widthAnchor.constraint(equalToConstant: 20),
+            chip.heightAnchor.constraint(equalToConstant: 26),
+        ])
+        return chip
+    }
+
+    @objc private func hashtagEditingChanged() {
+        guard let text = txtHashtag.text, text.hasSuffix(" ") else { return }
+        commitHashtagInput()
+    }
+
+    @objc private func removeHashtag(_ sender: UIButton) {
+        let idx = sender.tag
+        guard idx < hashtags.count else { return }
+        hashtags.remove(at: idx)
+        rebuildHashtagChips()
+    }
+
+    private func commitHashtagInput() {
+        let raw = (txtHashtag.text ?? "").trimmingCharacters(in: .whitespaces)
+        let tag = raw.hasPrefix("#") ? String(raw.dropFirst()) : raw
+        guard !tag.isEmpty else { txtHashtag.text = ""; return }
+        hashtags.append(tag)
+        txtHashtag.text = ""
+        rebuildHashtagChips()
+    }
+
+    private func hashtagsString() -> String {
+        let pending = (txtHashtag.text ?? "").trimmingCharacters(in: .whitespaces)
+            .components(separatedBy: " ").filter { !$0.isEmpty }
+        let all = hashtags + pending.map { $0.hasPrefix("#") ? String($0.dropFirst()) : $0 }
+        return all.map { "#\($0)" }.joined(separator: " ")
+    }
+
     private func makeTextField(_ field: UITextField, placeholder: String) -> UITextField {
         field.placeholder = placeholder
         field.font = .systemFont(ofSize: 14)
@@ -1473,6 +1628,18 @@ extension UpdateStepVC: UITextViewDelegate {
             textView.textColor = placeholderColor
             isDescPlaceholder = true
         }
+    }
+}
+
+// MARK: - UITextFieldDelegate (hashtag input)
+extension UpdateStepVC: UITextFieldDelegate {
+    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        if textField == txtHashtag {
+            commitHashtagInput()
+            return false
+        }
+        textField.resignFirstResponder()
+        return true
     }
 }
 

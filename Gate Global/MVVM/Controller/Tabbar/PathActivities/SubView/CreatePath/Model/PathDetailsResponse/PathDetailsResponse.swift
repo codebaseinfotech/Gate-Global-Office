@@ -148,7 +148,7 @@ struct Folder: Codable {
     let colorTagId: Int?
     let createdAt: String?
     let updatedAt: String?
-    let colorTag: ColorTag?
+    let colorTag: FolderColorTag?
     let attachments: [Attachment]?
     let children: [Folder]?
 
@@ -162,8 +162,8 @@ struct Folder: Codable {
     }
 }
 
-// MARK: - ColorTag
-struct ColorTag: Codable {
+// MARK: - FolderColorTag
+struct FolderColorTag: Codable {
     let id: Int?
     let label: String?
     let hexCode: String?

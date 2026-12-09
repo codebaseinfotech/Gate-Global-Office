@@ -38,6 +38,7 @@ class EventsVC: UIViewController {
 
     // MARK: - Title
     private let lblEventsTitle = UILabel()
+    private let btnCalendar = UIButton(type: .system)
 
     // MARK: - Table
     private let tableView = UITableView()
@@ -288,6 +289,13 @@ class EventsVC: UIViewController {
         lblEventsTitle.textColor = UIColor(named: "primary_color") ?? .darkGray
         lblEventsTitle.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(lblEventsTitle)
+
+        let calImg = UIImage(systemName: "calendar")?.withRenderingMode(.alwaysTemplate)
+        btnCalendar.setImage(calImg, for: .normal)
+        btnCalendar.tintColor = UIColor(named: "primary_color") ?? .darkGray
+        btnCalendar.translatesAutoresizingMaskIntoConstraints = false
+        btnCalendar.addTarget(self, action: #selector(tappedCalendar), for: .touchUpInside)
+        view.addSubview(btnCalendar)
     }
 
     private func setupTable() {
@@ -452,6 +460,13 @@ class EventsVC: UIViewController {
             // Title
             lblEventsTitle.topAnchor.constraint(equalTo: searchBarView.bottomAnchor, constant: 15),
             lblEventsTitle.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 15),
+            lblEventsTitle.trailingAnchor.constraint(lessThanOrEqualTo: btnCalendar.leadingAnchor, constant: -8),
+
+            // Calendar icon button
+            btnCalendar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -15),
+            btnCalendar.centerYAnchor.constraint(equalTo: lblEventsTitle.centerYAnchor),
+            btnCalendar.widthAnchor.constraint(equalToConstant: 28),
+            btnCalendar.heightAnchor.constraint(equalToConstant: 28),
 
             // Table
             tableView.topAnchor.constraint(equalTo: lblEventsTitle.bottomAnchor, constant: 10),
@@ -510,6 +525,14 @@ class EventsVC: UIViewController {
                 self?.showToast(msg)
             }
         }
+        viewModel.onDeleteSuccess = { [weak self] msg in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.allEvents = self.viewModel.events
+                self.tableView.reloadData()
+                self.showToast(msg.isEmpty ? "Event deleted." : msg)
+            }
+        }
     }
 
     private func showToast(_ message: String) {
@@ -547,17 +570,13 @@ class EventsVC: UIViewController {
     }
 
     @objc private func tappedFilter() {
-        // Filter options: show an action sheet with event type choices
         let alert = UIAlertController(title: "Filter Events", message: nil, preferredStyle: .actionSheet)
         let types = ["All", "Meeting", "Reminder", "Vote"]
         for type in types {
             alert.addAction(UIAlertAction(title: type, style: .default) { [weak self] _ in
                 guard let self = self else { return }
-                if type == "All" {
-                    self.viewModel.fetchEvents(search: self.tfSearch.text)
-                } else {
-                    self.viewModel.fetchEvents(search: type)
-                }
+                let eventType = type == "All" ? nil : type
+                self.viewModel.fetchEvents(search: self.tfSearch.text, eventType: eventType)
                 self.lblFilter.text = type == "All" ? "Filter" : type
             })
         }
@@ -566,6 +585,11 @@ class EventsVC: UIViewController {
             popover.sourceView = filterView
         }
         present(alert, animated: true)
+    }
+
+    @objc private func tappedCalendar() {
+        let vc = CalendarEventsVC()
+        navigationController?.pushViewController(vc, animated: true)
     }
 
     @objc private func tappedCreateEvent() {
@@ -620,10 +644,19 @@ extension EventsVC: UITableViewDelegate, UITableViewDataSource {
             cell.onResultClick = { [weak self] in
                 self?.viewModel.fetchEventDetail(eventId: eventId)
             }
-            cell.onDownloadClick = { [weak self] in
-                guard let url = event.attachments?.first?.url, !url.isEmpty else { return }
-                let vc = AttachmentViewerVC(fileURL: url, fileName: event.attachments?.first?.documentName ?? event.attachments?.first?.fileName ?? "Attachment")
-                self?.navigationController?.pushViewController(vc, animated: true)
+            cell.onDeleteClick = { [weak self] in
+                guard let self = self else { return }
+                let title = event.title ?? "this event"
+                let alert = UIAlertController(
+                    title: "Delete Event",
+                    message: "Are you sure you want to delete \"\(title)\"?\nThis action cannot be undone.",
+                    preferredStyle: .alert
+                )
+                alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+                alert.addAction(UIAlertAction(title: "Delete", style: .destructive) { _ in
+                    self.viewModel.deleteEvent(eventId: eventId)
+                })
+                self.present(alert, animated: true)
             }
         }
         return cell

@@ -20,46 +20,86 @@ class EventsTblViewCell: UITableViewCell {
     var onVoteClick: (() -> Void)?
     var onResultClick: (() -> Void)?
     var onDownloadClick: (() -> Void)?
+    var onDeleteClick: (() -> Void)?
 
     // Avatars row (between date row and divider)
     private let avatarsStack = UIStackView()
     private let lblAttachments = UILabel()
+    private let lblMeetingLink = UILabel()
     private var avatarsRowAdded = false
     // Stored constraints to toggle based on whether avatars are present
     private var xibDividerConstraint: NSLayoutConstraint?
     private var avatarsTopConstraint: NSLayoutConstraint?
     private var avatarsDividerConstraint: NSLayoutConstraint?
 
-    // Action buttons (right side of scope row)
+    // Scope chips row (replaces single lblScope)
+    private let scopeChipsStack = UIStackView()
+
+    // Action buttons (right side of scope row) — inside a stack so hidden views collapse
+    private let actionsStack = UIStackView()
     private let btnVoteResult = UIButton(type: .system)
     private let btnUsers = UIButton(type: .system)
     private let btnDownload = UIButton(type: .system)
+    private let btnDelete = UIButton(type: .system)
     private var actionsAdded = false
-    // Stored scope trailing constraint to toggle when no buttons visible
-    private var scopeTrailingConstraint: NSLayoutConstraint?
 
     override func awakeFromNib() {
         super.awakeFromNib()
         selectionStyle = .none
+        backgroundColor = .clear
+        contentView.backgroundColor = .clear
 
-        // Card: corner radius + shadow (like Android Material card elevation)
+        // Android Material card: white background, rounded corners, subtle elevation shadow
+        viewCard.backgroundColor = .white
         viewCard.layer.cornerRadius = 10
-        viewCard.layer.masksToBounds = false   // must be false for shadow to show
+        viewCard.layer.masksToBounds = false
         viewCard.layer.shadowColor = UIColor.black.cgColor
         viewCard.layer.shadowOffset = CGSize(width: 0, height: 2)
-        viewCard.layer.shadowOpacity = 0.10
+        viewCard.layer.shadowOpacity = 0.08
         viewCard.layer.shadowRadius = 4
 
         viewColorDot.layer.cornerRadius = 5
         viewColorDot.layer.masksToBounds = true
-        lblEventType.layer.cornerRadius = 4
-        lblEventType.layer.masksToBounds = true
-        lblStatus.layer.cornerRadius = 4
-        lblStatus.layer.masksToBounds = true
-        lblTime.layer.cornerRadius = 4
-        lblTime.layer.masksToBounds = true
+
+        // Chips — tight content hugging so background fits text only
+        // Also add min height so vertical padding matches Android paddingVertical="2dp"
+        for chip in [lblEventType, lblStatus, lblTime, lblScope] {
+            chip?.layer.cornerRadius = 10
+            chip?.layer.masksToBounds = true
+            chip?.setContentHuggingPriority(.required, for: .horizontal)
+            chip?.setContentCompressionResistancePriority(.required, for: .horizontal)
+            chip?.heightAnchor.constraint(greaterThanOrEqualToConstant: 22).isActive = true
+        }
+
+        // Remove fixed-width XIB constraints on chip labels so they shrink to content
+        for c in (viewCard?.constraints ?? []) {
+            let targets: [UIView?] = [lblEventType, lblStatus, lblTime]
+            if targets.contains(where: { $0 === (c.firstItem as? UIView) }) && c.firstAttribute == .width && c.secondItem == nil {
+                c.isActive = false
+            }
+        }
+
+        // Increase top + bottom padding around scope row so 30pt buttons aren't clipped
+        for c in (viewCard?.constraints ?? []) {
+            // evc-c17: lblScope.top = viewDivider.bottom + 6 → increase to 15
+            if (c.firstItem as? UIView) === lblScope && c.firstAttribute == .top
+                && (c.secondItem as? UIView) === viewDivider {
+                c.constant = max(c.constant, 15)
+            }
+            // evc-c20: viewCard.bottom = lblScope.bottom + 8 → increase to 15
+            let isBottom = (c.firstItem as? UIView) === viewCard && (c.secondItem as? UIView) === lblScope && c.firstAttribute == .bottom
+            let isBottom2 = (c.secondItem as? UIView) === viewCard && (c.firstItem as? UIView) === lblScope && c.secondAttribute == .bottom
+            if isBottom || isBottom2 { c.constant = max(abs(c.constant), 15) }
+        }
+        // Disable clip so shadow + action buttons don't get masked
+        contentView.clipsToBounds = false
+
+        // Hide the single XIB scope label — replaced by per-level chips stack
+        lblScope.isHidden = true
+
         setupAvatarsRow()
         setupActionButtons()
+        setupScopeChips()
     }
 
     // MARK: - Avatars row
@@ -87,8 +127,35 @@ class EventsTblViewCell: UITableViewCell {
         avatarsTopConstraint = avatarsStack.topAnchor.constraint(equalTo: lblDate.bottomAnchor, constant: 10)
         avatarsDividerConstraint = viewDivider.topAnchor.constraint(equalTo: avatarsStack.bottomAnchor, constant: 10)
 
-        // Leading is always fixed
+        // Leading is always fixed; min height so meeting link has a Y anchor even with no avatars
         avatarsStack.leadingAnchor.constraint(equalTo: viewCard.leadingAnchor, constant: 12).isActive = true
+        avatarsStack.heightAnchor.constraint(greaterThanOrEqualToConstant: 26).isActive = true
+
+        // Meeting link (right side of same row, Android tvEventLink)
+        lblMeetingLink.font = UIFont.systemFont(ofSize: 12)
+        lblMeetingLink.textColor = tealColor
+        lblMeetingLink.isHidden = true
+        lblMeetingLink.translatesAutoresizingMaskIntoConstraints = false
+        viewCard.addSubview(lblMeetingLink)
+        NSLayoutConstraint.activate([
+            lblMeetingLink.trailingAnchor.constraint(equalTo: viewCard.trailingAnchor, constant: -12),
+            lblMeetingLink.centerYAnchor.constraint(equalTo: avatarsStack.centerYAnchor),
+        ])
+    }
+
+    // MARK: - Scope chips
+
+    private func setupScopeChips() {
+        scopeChipsStack.axis = .horizontal
+        scopeChipsStack.spacing = 4
+        scopeChipsStack.alignment = .center
+        scopeChipsStack.translatesAutoresizingMaskIntoConstraints = false
+        viewCard.addSubview(scopeChipsStack)
+        NSLayoutConstraint.activate([
+            scopeChipsStack.leadingAnchor.constraint(equalTo: viewCard.leadingAnchor, constant: 12),
+            scopeChipsStack.centerYAnchor.constraint(equalTo: lblScope.centerYAnchor),
+            scopeChipsStack.trailingAnchor.constraint(lessThanOrEqualTo: actionsStack.leadingAnchor, constant: -8),
+        ])
     }
 
     private func populateAvatars(_ users: [EventCreatorItem]) {
@@ -127,6 +194,9 @@ class EventsTblViewCell: UITableViewCell {
         lbl.backgroundColor = tealColor
         lbl.layer.cornerRadius = size / 2
         lbl.layer.masksToBounds = true
+        // Android bg_event_avatar: solid colorPrimary + 1.5dp white stroke
+        lbl.layer.borderWidth = 1.5
+        lbl.layer.borderColor = UIColor.white.cgColor
         lbl.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             lbl.widthAnchor.constraint(equalToConstant: size),
@@ -156,59 +226,64 @@ class EventsTblViewCell: UITableViewCell {
         btnVoteResult.addTarget(self, action: #selector(voteResultTapped), for: .touchUpInside)
         btnVoteResult.isHidden = true
         btnVoteResult.translatesAutoresizingMaskIntoConstraints = false
+        btnVoteResult.widthAnchor.constraint(greaterThanOrEqualToConstant: 60).isActive = true
+        btnVoteResult.heightAnchor.constraint(equalToConstant: 30).isActive = true
 
-        // Users — 30×30 circle with people icon (shown for upcoming vote events)
-        let usersImg = UIImage(systemName: "person.2")
-        btnUsers.setImage(usersImg, for: .normal)
+        // Users — 30×30 circle with people icon
+        btnUsers.setImage(UIImage(systemName: "person.2"), for: .normal)
         btnUsers.tintColor = tealColor
-        btnUsers.layer.cornerRadius = 15
-        btnUsers.layer.masksToBounds = true
-        btnUsers.layer.borderWidth = 1
-        btnUsers.layer.borderColor = UIColor(red: 0.85, green: 0.85, blue: 0.85, alpha: 1).cgColor
+        styleCircleButton(btnUsers)
         btnUsers.addTarget(self, action: #selector(usersTapped), for: .touchUpInside)
         btnUsers.isHidden = true
-        btnUsers.translatesAutoresizingMaskIntoConstraints = false
 
-        // Download — 30×30 circle with down-arrow icon
-        let dlImg = UIImage(systemName: "arrow.down.circle")
-        btnDownload.setImage(dlImg, for: .normal)
+        // Download — 30×30 circle with arrow.down icon (Android ic_event_download = Material file_download)
+        btnDownload.setImage(UIImage(systemName: "arrow.down"), for: .normal)
         btnDownload.tintColor = tealColor
-        btnDownload.layer.cornerRadius = 15
-        btnDownload.layer.masksToBounds = true
-        btnDownload.layer.borderWidth = 1
-        btnDownload.layer.borderColor = UIColor(red: 0.85, green: 0.85, blue: 0.85, alpha: 1).cgColor
+        styleCircleButton(btnDownload)
         btnDownload.addTarget(self, action: #selector(downloadTapped), for: .touchUpInside)
         btnDownload.isHidden = true
-        btnDownload.translatesAutoresizingMaskIntoConstraints = false
 
-        viewCard.addSubview(btnVoteResult)
-        viewCard.addSubview(btnUsers)
-        viewCard.addSubview(btnDownload)
+        // Delete — 30×30 circle with red trash icon (Android ic_event_delete fill #D64545)
+        btnDelete.setImage(UIImage(systemName: "trash"), for: .normal)
+        btnDelete.tintColor = UIColor(red: 0.839, green: 0.271, blue: 0.271, alpha: 1) // #D64545
+        styleCircleButton(btnDelete)
+        btnDelete.addTarget(self, action: #selector(deleteTapped), for: .touchUpInside)
+        btnDelete.isHidden = true
+
+        // Stack: hidden views auto-collapse so right margin stays correct
+        actionsStack.axis = .horizontal
+        actionsStack.spacing = 6
+        actionsStack.alignment = .center
+        actionsStack.translatesAutoresizingMaskIntoConstraints = false
+        actionsStack.addArrangedSubview(btnVoteResult)
+        actionsStack.addArrangedSubview(btnUsers)
+        actionsStack.addArrangedSubview(btnDownload)
+        actionsStack.addArrangedSubview(btnDelete)
+        viewCard.addSubview(actionsStack)
 
         NSLayoutConstraint.activate([
-            btnDownload.trailingAnchor.constraint(equalTo: viewCard.trailingAnchor, constant: -12),
-            btnDownload.centerYAnchor.constraint(equalTo: lblScope.centerYAnchor),
-            btnDownload.widthAnchor.constraint(equalToConstant: 30),
-            btnDownload.heightAnchor.constraint(equalToConstant: 30),
-
-            btnUsers.trailingAnchor.constraint(equalTo: btnDownload.leadingAnchor, constant: -6),
-            btnUsers.centerYAnchor.constraint(equalTo: lblScope.centerYAnchor),
-            btnUsers.widthAnchor.constraint(equalToConstant: 30),
-            btnUsers.heightAnchor.constraint(equalToConstant: 30),
-
-            btnVoteResult.trailingAnchor.constraint(equalTo: btnUsers.leadingAnchor, constant: -6),
-            btnVoteResult.centerYAnchor.constraint(equalTo: lblScope.centerYAnchor),
-            btnVoteResult.heightAnchor.constraint(equalToConstant: 30),
+            actionsStack.trailingAnchor.constraint(equalTo: viewCard.trailingAnchor, constant: -12),
+            actionsStack.centerYAnchor.constraint(equalTo: lblScope.centerYAnchor),
         ])
 
-        // Shrink scope label so it doesn't overlap buttons (stored to toggle when no buttons visible)
+        // Keep scope label from overlapping the stack
         viewCard.constraints.first {
             ($0.firstItem as? UIView) === lblScope && $0.firstAttribute == .trailing
                 || ($0.secondItem as? UIView) === lblScope && $0.secondAttribute == .trailing
         }?.isActive = false
-        let scopeConst = lblScope.trailingAnchor.constraint(lessThanOrEqualTo: btnVoteResult.leadingAnchor, constant: -8)
-        scopeConst.isActive = true
-        scopeTrailingConstraint = scopeConst
+        lblScope.trailingAnchor.constraint(lessThanOrEqualTo: actionsStack.leadingAnchor, constant: -8).isActive = true
+    }
+
+    private func styleCircleButton(_ btn: UIButton) {
+        btn.translatesAutoresizingMaskIntoConstraints = false
+        btn.backgroundColor = .white
+        btn.layer.cornerRadius = 15
+        btn.layer.masksToBounds = true
+        btn.layer.borderWidth = 1
+        // Android bg_event_action_circle stroke = #9AA9B3
+        btn.layer.borderColor = UIColor(red: 0.604, green: 0.663, blue: 0.702, alpha: 1).cgColor
+        btn.widthAnchor.constraint(equalToConstant: 30).isActive = true
+        btn.heightAnchor.constraint(equalToConstant: 30).isActive = true
     }
 
     // MARK: - Configure
@@ -218,6 +293,7 @@ class EventsTblViewCell: UITableViewCell {
     }
 
     func configure(with event: EventItem) {
+        viewDivider.backgroundColor = UIColor(red: 0.878, green: 0.878, blue: 0.878, alpha: 1) // #E0E0E0
         lblTitle.text = event.title ?? ""
 
         // Color dot
@@ -226,13 +302,15 @@ class EventsTblViewCell: UITableViewCell {
         // Event type chip
         let typeText = (event.eventType ?? "").capitalized
         lblEventType.text = " \(typeText) "
+        lblEventType.font = UIFont.systemFont(ofSize: 11)
         lblEventType.backgroundColor = UIColor(red: 0.906, green: 0.906, blue: 0.906, alpha: 1)
-        lblEventType.textColor = UIColor(red: 0.25, green: 0.25, blue: 0.25, alpha: 1) // dark grey like Android
+        lblEventType.textColor = UIColor(red: 0.25, green: 0.25, blue: 0.25, alpha: 1)
         lblEventType.isHidden = typeText.isEmpty
 
         // Status chip
         let statusRaw = (event.status ?? "").lowercased()
         let statusText = statusRaw.replacingOccurrences(of: "_", with: " ").capitalized
+        lblStatus.font = UIFont.systemFont(ofSize: 11)
         lblStatus.text = " \(statusText) "
         switch statusRaw {
         case "upcoming":
@@ -254,6 +332,7 @@ class EventsTblViewCell: UITableViewCell {
         lblDate.text = formatDateRange(event.dueDate)
 
         // Time (formatted "7:30 AM - 3:30 PM" or "All Day")
+        lblTime.font = UIFont.systemFont(ofSize: 11)
         if event.dueDate?.isAllDay == true {
             lblTime.text = " All Day "
             lblTime.backgroundColor = UIColor(red: 0.9, green: 0.9, blue: 0.9, alpha: 1)
@@ -271,21 +350,41 @@ class EventsTblViewCell: UITableViewCell {
             }
         }
 
-        // Scope chip (dark teal filled pill, matches Android bg_step_scope_chip)
-        var scopeParts: [String] = []
-        if let path = event.scope?.path?.name { scopeParts.append(path) }
-        if let track = event.scope?.track?.name { scopeParts.append(track) }
-        if let dest = event.scope?.destination?.name { scopeParts.append(dest) }
-        if scopeParts.isEmpty {
-            lblScope.isHidden = true
-        } else {
-            lblScope.text = " \(scopeParts.joined(separator: " › ")) "
-            lblScope.backgroundColor = tealColor   // #537387 — matches Android colorLabel
-            lblScope.textColor = .white
-            lblScope.layer.cornerRadius = 4
-            lblScope.layer.masksToBounds = true
-            lblScope.isHidden = false
+        // Scope chips — one chip per level matching Android colors
+        // Path: #537387 teal / white, Track: #BFDFC4 green / #2E7D4F, Dest: #F2D668 yellow / #5F5321
+        scopeChipsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let pathBg: UIColor = UIColor(hex: "537387") ?? tealColor
+        let trackBg: UIColor = UIColor(hex: "BFDFC4") ?? .lightGray
+        let trackFg: UIColor = UIColor(hex: "2E7D4F") ?? .darkGray
+        let destBg: UIColor = UIColor(hex: "F2D668") ?? .yellow
+        let destFg: UIColor = UIColor(hex: "5F5321") ?? .darkGray
+        let pathName = event.scope?.path?.name ?? ""
+        let trackName = event.scope?.track?.name ?? ""
+        let destName = event.scope?.destination?.name ?? ""
+        let scopeChipData: [(String, UIColor, UIColor)] = [
+            (pathName, pathBg, .white),
+            (trackName, trackBg, trackFg),
+            (destName, destBg, destFg),
+        ].filter { !$0.0.isEmpty }
+        for (i, (name, bg, fg)) in scopeChipData.enumerated() {
+            if i > 0 {
+                let arrow = UILabel()
+                arrow.text = "›"
+                arrow.font = UIFont.systemFont(ofSize: 12)
+                arrow.textColor = UIColor(red: 0.667, green: 0.667, blue: 0.667, alpha: 1)
+                scopeChipsStack.addArrangedSubview(arrow)
+            }
+            let chip = UILabel()
+            chip.text = " \(name) "
+            chip.font = UIFont.systemFont(ofSize: 11, weight: .medium)
+            chip.textColor = fg
+            chip.backgroundColor = bg
+            chip.layer.cornerRadius = 4
+            chip.layer.masksToBounds = true
+            chip.heightAnchor.constraint(greaterThanOrEqualToConstant: 20).isActive = true
+            scopeChipsStack.addArrangedSubview(chip)
         }
+        scopeChipsStack.isHidden = scopeChipData.isEmpty
 
         // Avatars + attachment count
         let users = event.assignedUsers ?? []
@@ -309,9 +408,29 @@ class EventsTblViewCell: UITableViewCell {
             lblAttachments.isHidden = true
         }
 
+        // Meeting link (right side of avatars row, Android tvEventLink)
+        let meetingLink = event.meeting?.link?.trimmingCharacters(in: .whitespaces) ?? ""
+        if !meetingLink.isEmpty {
+            let config = UIImage.SymbolConfiguration(pointSize: 11, weight: .regular)
+            let linkImg = UIImage(systemName: "link", withConfiguration: config)?
+                .withTintColor(tealColor, renderingMode: .alwaysOriginal)
+            let attach = NSTextAttachment()
+            attach.image = linkImg
+            attach.bounds = CGRect(x: 0, y: -2, width: 13, height: 13)
+            let str = NSMutableAttributedString(attachment: attach)
+            str.append(NSAttributedString(string: "  Meeting Link", attributes: [
+                .font: UIFont.systemFont(ofSize: 12),
+                .foregroundColor: tealColor,
+            ]))
+            lblMeetingLink.attributedText = str
+            lblMeetingLink.isHidden = false
+        } else {
+            lblMeetingLink.isHidden = true
+        }
+
         // Toggle constraints: when no avatars, restore original XIB spacing (date→divider = 8pt)
         // When avatars shown, insert avatarsStack between date and divider
-        let showAvatarRow = !users.isEmpty || attachCount > 0
+        let showAvatarRow = !users.isEmpty || attachCount > 0 || !meetingLink.isEmpty
         if showAvatarRow {
             xibDividerConstraint?.isActive = false
             avatarsTopConstraint?.isActive = true
@@ -328,7 +447,6 @@ class EventsTblViewCell: UITableViewCell {
         let isVote = (event.eventType ?? "").lowercased() == "vote"
         let isUpcoming = statusRaw == "upcoming"
         let showResult = isVote && (event.result?.isPublished == true || !isUpcoming)
-        let hasAttachments = attachCount > 0
 
         if isVote {
             btnVoteResult.isHidden = false
@@ -348,11 +466,14 @@ class EventsTblViewCell: UITableViewCell {
             btnUsers.isHidden = true
         }
 
-        btnDownload.isHidden = !hasAttachments
+        // Download shown when event has attachments (Android: hasFiles)
+        let hasFiles = (event.attachments?.count ?? 0) > 0
+        btnDownload.isHidden = !hasFiles
 
-        // Allow scope chip to use full width when no action buttons are visible
-        let anyButtonVisible = isVote || hasAttachments
-        scopeTrailingConstraint?.isActive = anyButtonVisible
+        // Delete only shown for the creator (Android: canDelete = creator.id == currentUser.id)
+        let currentUserId = GGUtilites.getCurrentUser()?.id
+        let canDelete = event.creator?.id != nil && event.creator?.id == currentUserId
+        btnDelete.isHidden = !canDelete
     }
 
     // MARK: - Date / Time formatting (matches Android EventCardUi)
@@ -361,7 +482,12 @@ class EventsTblViewCell: UITableViewCell {
         guard let due = due else { return "" }
         let start: String
         let end: String
-        if let iso = due.startsAt, !iso.isEmpty {
+        if due.isAllDay == true {
+            // All-day: skip ISO timestamps (endsAt = next-day midnight, would inflate range).
+            // Use date fields directly — same as Android which skips startsAt/endsAt for isAllDay.
+            start = formatDate(due.startDate)
+            end = formatDate(due.endDate)
+        } else if let iso = due.startsAt, !iso.isEmpty {
             start = formatISO(iso, to: "MMM dd, yyyy") ?? formatDate(due.startDate)
             end = due.endsAt.flatMap { formatISO($0, to: "MMM dd, yyyy") } ?? formatDate(due.endDate)
         } else {
@@ -435,6 +561,10 @@ class EventsTblViewCell: UITableViewCell {
 
     @objc private func downloadTapped() {
         onDownloadClick?()
+    }
+
+    @objc private func deleteTapped() {
+        onDeleteClick?()
     }
 
     private var tealColor: UIColor { UIColor(red: 0.325, green: 0.451, blue: 0.529, alpha: 1.0) }

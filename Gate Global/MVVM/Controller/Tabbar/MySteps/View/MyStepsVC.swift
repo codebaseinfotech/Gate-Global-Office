@@ -175,4 +175,10 @@ extension MyStepsVC: UITableViewDelegate, UITableViewDataSource {
         let vc = UpdateStepVC(mode: .update(step: step))
         navigationController?.pushViewController(vc, animated: true)
     }
+
+    func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
+        if indexPath.row == steps.count - 2 && viewModel.canLoadMore {
+            viewModel.loadNextPage()
+        }
+    }
 }

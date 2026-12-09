@@ -13,6 +13,21 @@ struct StepsListResponse: Codable {
 
 struct StepsData: Codable {
     let steps: [StepItem]?
+    let pagination: StepsPagination?
+}
+
+struct StepsPagination: Codable {
+    let currentPage: Int?
+    let lastPage: Int?
+    let perPage: Int?
+    let total: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case currentPage = "current_page"
+        case lastPage = "last_page"
+        case perPage = "per_page"
+        case total
+    }
 }
 
 struct StepItem: Codable {

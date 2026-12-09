@@ -279,3 +279,112 @@ struct EventResultOption: Codable {
         case writeInAnswers = "write_in_answers"
     }
 }
+
+// MARK: - Color Tags (GET /v1/color-tags)
+
+struct ColorTagsResponse: Codable {
+    let success: Bool
+    let message: String
+    let data: [ColorTag]?
+}
+
+struct ColorTag: Codable {
+    let key: String?
+    let hex: String?
+}
+
+// MARK: - Event Types (GET /v1/events/types)
+
+struct EventTypesResponse: Codable {
+    let success: Bool
+    let message: String
+    let data: [EventTypeItem]?
+}
+
+struct EventTypeItem: Codable {
+    let id: String?
+    let name: String?
+}
+
+// MARK: - Calendar Events (GET /v1/events/calendar)
+
+struct CalendarEventsResponse: Codable {
+    let success: Bool
+    let message: String
+    let data: [CalendarEventItem]?
+}
+
+struct CalendarEventItem: Codable {
+    let id: Int?
+    let title: String?
+    let eventType: String?
+    let color: String?
+    let dueDate: EventDueDate?
+    let scope: EventScope?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, color, scope
+        case eventType = "event_type"
+        case dueDate = "due_date"
+    }
+}
+
+// MARK: - Event Detail Full (GET /v1/events/{id} for edit mode)
+
+struct EventDetailFullResponse: Codable {
+    let success: Bool
+    let message: String
+    let data: EventDetailFull?
+}
+
+struct EventDetailFull: Codable {
+    let id: Int?
+    let title: String?
+    let eventType: String?
+    let status: String?
+    let color: String?
+    let colorTagKey: String?
+    let description: String?
+    let canEdit: Bool?
+    let dueDate: EventDueDate?
+    let meeting: EventMeetingDetail?
+    let repeatFrequency: String?
+    let alert1Minutes: Int?
+    let alert2Minutes: Int?
+    let assignedUsers: [EventCreatorItem]?
+    let externalEmails: [String]?
+    let attachments: [EventAttachmentItem]?
+    let questions: [EventQuestion]?
+    let voteSchedule: EventVoteSchedule?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, status, color, description, meeting, attachments, questions
+        case eventType = "event_type"
+        case colorTagKey = "color_tag_key"
+        case canEdit = "can_edit"
+        case dueDate = "due_date"
+        case repeatFrequency = "repeat_frequency"
+        case alert1Minutes = "alert_1_minutes"
+        case alert2Minutes = "alert_2_minutes"
+        case assignedUsers = "assigned_users"
+        case externalEmails = "external_emails"
+        case voteSchedule = "vote_schedule"
+    }
+}
+
+struct EventMeetingDetail: Codable {
+    let type: String?
+    let provider: String?
+    let link: String?
+    let location: String?
+}
+
+struct EventVoteSchedule: Codable {
+    let startsAt: String?
+    let endsAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case startsAt = "starts_at"
+        case endsAt = "ends_at"
+    }
+}

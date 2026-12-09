@@ -11,6 +11,9 @@ class EventsVM {
     var onSuccess: (() -> Void)?
     var onError: ((String) -> Void)?
 
+    // Delete
+    var onDeleteSuccess: ((String) -> Void)?
+
     // Ballot (vote) fetch
     var onBallotSuccess: ((EventBallot) -> Void)?
     var onBallotError: ((String) -> Void)?
@@ -24,12 +27,20 @@ class EventsVM {
     private var lastPage = 1
     private var isLoading = false
     private var currentSearch: String?
+    private var currentEventType: String?
+    private var currentPathId: Int?
+    private var currentTrackId: Int?
+    private var currentDestinationId: Int?
 
     var canLoadMore: Bool { !isLoading && currentPage < lastPage }
 
     /// Resets to page 1 and fetches fresh data.
-    func fetchEvents(search: String? = nil) {
+    func fetchEvents(search: String? = nil, eventType: String? = nil, pathId: Int? = nil, trackId: Int? = nil, destinationId: Int? = nil) {
         currentSearch = search
+        currentEventType = eventType
+        currentPathId = pathId
+        currentTrackId = trackId
+        currentDestinationId = destinationId
         currentPage = 0
         lastPage = 1
         events = []
@@ -46,9 +57,11 @@ class EventsVM {
         guard !isLoading else { return }
         isLoading = true
         var params: [String: Any] = ["page": page]
-        if let search = currentSearch, !search.isEmpty {
-            params["search"] = search
-        }
+        if let search = currentSearch, !search.isEmpty { params["search"] = search }
+        if let type = currentEventType, !type.isEmpty { params["event_type"] = type }
+        if let id = currentPathId { params["path_id"] = id }
+        if let id = currentTrackId { params["track_id"] = id }
+        if let id = currentDestinationId { params["destination_id"] = id }
         if page == 1 { APIClient.sharedInstance.showIndicaor() }
         APIClient.sharedInstance.request(
             method: .get,
@@ -75,6 +88,30 @@ class EventsVM {
                 self.lastPage = response.data?.pagination?.lastPage ?? page
                 self.events.append(contentsOf: newItems)
                 self.onSuccess?()
+            } else {
+                self.onError?(response.message)
+            }
+        }
+    }
+
+    func deleteEvent(eventId: Int) {
+        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.request(
+            method: .delete,
+            url: .events,
+            parameters: [:],
+            pathComponent: "/\(eventId)",
+            needUserToken: true,
+            responseType: UpdateStepResponse.self,
+            parameterEncoding: .json
+        ) { [weak self] response, error, _ in
+            APIClient.sharedInstance.hideIndicator()
+            guard let self = self else { return }
+            if let error = error { self.onError?(error); return }
+            guard let response = response else { self.onError?("No response"); return }
+            if response.success {
+                self.events.removeAll { $0.id == eventId }
+                self.onDeleteSuccess?(response.message)
             } else {
                 self.onError?(response.message)
             }

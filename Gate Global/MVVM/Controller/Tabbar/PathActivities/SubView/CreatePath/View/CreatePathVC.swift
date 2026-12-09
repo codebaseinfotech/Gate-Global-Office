@@ -389,6 +389,23 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
         navigationController?.pushViewController(vc, animated: true)
     }
 
+    @IBAction func tappedCalendarEvents(_ sender: Any) {
+        let pathName = txtPathName.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let trackName = txtTrackName.text?.trimmingCharacters(in: .whitespaces)
+        let destName = txtDestination.text?.trimmingCharacters(in: .whitespaces)
+
+        var scope = EventScopeFilter()
+        scope.pathName = pathName.isEmpty ? nil : pathName
+        scope.pathId = createPathVM.pathId > 0 ? createPathVM.pathId : nil
+        scope.trackId = createPathVM.track_id > 0 ? createPathVM.track_id : nil
+        scope.trackName = trackName?.isEmpty == false ? trackName : nil
+        scope.destinationId = createPathVM.destination_id > 0 ? createPathVM.destination_id : nil
+        scope.destinationName = destName?.isEmpty == false ? destName : nil
+
+        let vc = CalendarEventsVC(scope: scope)
+        navigationController?.pushViewController(vc, animated: true)
+    }
+
     @IBAction func tappedAddAttachment(_ sender: Any) {
         guard let pathName = txtPathName.text,
               !pathName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {

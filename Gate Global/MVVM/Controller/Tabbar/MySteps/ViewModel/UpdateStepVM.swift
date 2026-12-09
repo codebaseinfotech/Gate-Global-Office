@@ -96,6 +96,26 @@ class UpdateStepVM {
         }
     }
 
+    func deleteStep(stepId: Int) {
+        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.request(
+            method: .delete,
+            url: .steps,
+            parameters: [:],
+            pathComponent: "/\(stepId)",
+            needUserToken: true,
+            responseType: UpdateStepResponse.self,
+            parameterEncoding: .json
+        ) { [weak self] response, error, _ in
+            APIClient.sharedInstance.hideIndicator()
+            guard let self = self else { return }
+            if let error = error { self.onError?(error); return }
+            guard let response = response else { self.onError?("No response"); return }
+            if response.success { self.onDeleteSuccess?() }
+            else { self.onError?(response.message) }
+        }
+    }
+
     func createSubStep(parentId: Int, params: [String: Any]) {
         APIClient.sharedInstance.showIndicaor()
         APIClient.sharedInstance.request(
