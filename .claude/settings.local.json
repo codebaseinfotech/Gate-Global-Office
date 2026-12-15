@@ -83,7 +83,21 @@
       "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO Android/gateglobaloffice-main\" -name \"RepeatOptionsBottomSheet.kt\" -o -name \"CustomAlertBottomSheet.kt\" -o -name \"EventFilterBottomSheet.kt\" | xargs ls)",
       "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO Android/gateglobaloffice-main\" -name \"*Event*\" -o -name \"*event*\" 2>/dev/null | grep -v \".git\" | sort)",
       "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO/Gate Global\" -name \"*CreatePath*\" -o -name \"*create_path*\" 2>/dev/null | head -10)",
-      "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO Android/gateglobaloffice-main/app/src/main/res/drawable\" -name \"bg_event*\" | xargs ls 2>/dev/null)"
+      "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO Android/gateglobaloffice-main/app/src/main/res/drawable\" -name \"bg_event*\" | xargs ls 2>/dev/null)",
+      "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO Android/gateglobaloffice-main\" -name \"*create_event*\" -o -name \"*CreateEvent*\" 2>/dev/null | grep -v \".class\")",
+      "Bash(for f in \"/Users/ankitgabani/Documents/Company/SI/GGO Android/gateglobaloffice-main/app/src/main/res/drawable/bg_event_provider_\"*.xml)",
+      "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO Android/gateglobaloffice-main\" -name \"ic_file_video*\" -o -name \"ic_group*\" -o -name \"ic_link*\" 2>/dev/null | grep -v \".class\" | head -20)",
+      "Bash(for f in ic_file_video ic_link ic_group)",
+      "Read(//Users/ankitgabani/Documents/Company/SI/GGO Android/gateglobaloffice-main/app/src/main/res/drawable/**)",
+      "Bash(grep -rn \"func resized\\\\|extension UIImage\" \"/Users/ankitgabani/Documents/Company/SI/GGO/Gate Global/\" --include=\"*.swift\" 2>/dev/null | head -10)",
+      "Bash(find /Users/ankitgabani/Documents/Company/SI/GGO -name \"*zoom*\" -o -name \"*Zoom*\" 2>/dev/null | grep -v \".git\" | head -20)",
+      "Bash(find /Users/ankitgabani/Documents/Company/SI -name \"*zoom*\" -o -name \"*Zoom*\" -o -name \"*ic_zoom*\" 2>/dev/null | grep -v \".git\" | head -20)",
+      "Bash(find /Users/ankitgabani/Documents/Company/SI/GGO -name \"*.xml\" -path \"*/drawable*\" 2>/dev/null | xargs grep -l -i \"zoom\" 2>/dev/null | head -10)",
+      "Bash(find /Users/ankitgabani/Documents/Company/SI/GGO -name \"*.xml\" 2>/dev/null | grep -i \"drawable\\\\|ic_\" | head -20)",
+      "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO Android\" -name \"*zoom*\" -o -name \"*Zoom*\" -o -name \"*ic_zoom*\" 2>/dev/null | grep -v \".git\" | head -20)",
+      "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO Android/gateglobaloffice-main/app/src/main/res\" -name \"*provider*\" -o -name \"*meet*\" -o -name \"*teams*\" 2>/dev/null | grep -v \".git\" | head -20)",
+      "Bash(grep -r \"zoom\\\\|Zoom\\\\|google\\\\|Google\\\\|teams\\\\|Teams\\\\|custom\\\\|Custom\" \"/Users/ankitgabani/Documents/Company/SI/GGO Android/gateglobaloffice-main/app/src/main/res\" --include=\"*.xml\" -l 2>/dev/null | grep -v \"bg_event_provider\" | head -20)",
+      "Bash(find /Users/ankitgabani/Documents/Company/SI -name \"*.kt\" 2>/dev/null | head -20)"
     ]
   }
 }

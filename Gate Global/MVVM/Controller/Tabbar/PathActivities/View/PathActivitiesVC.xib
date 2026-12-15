@@ -222,7 +222,7 @@
                             </userDefinedRuntimeAttributes>
                         </view>
                         <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="hrI-E4-i0P">
-                            <rect key="frame" x="213" y="7.6666666666666572" width="30" height="30"/>
+                            <rect key="frame" x="213" y="7.6666666666666572" width="65" height="30"/>
                             <subviews>
                                 <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="ic_filter" translatesAutoresizingMaskIntoConstraints="NO" id="gbJ-5K-kkH">
                                     <rect key="frame" x="5" y="5" width="20" height="20"/>
@@ -231,16 +231,24 @@
                                         <constraint firstAttribute="height" constant="20" id="iKy-WI-YLi"/>
                                     </constraints>
                                 </imageView>
+                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Filter" textAlignment="natural" lineBreakMode="middleTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="Flt-lb-Txt">
+                                    <rect key="frame" x="29" y="8" width="33" height="15"/>
+                                    <fontDescription key="fontDescription" type="system" pointSize="13"/>
+                                    <nil key="textColor"/>
+                                    <nil key="highlightedColor"/>
+                                </label>
                                 <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="xIk-dk-aBf">
-                                    <rect key="frame" x="0.0" y="0.0" width="30" height="30"/>
+                                    <rect key="frame" x="0.0" y="0.0" width="65" height="30"/>
                                     <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
                                 </button>
                             </subviews>
                             <color key="backgroundColor" white="0.0" alpha="0.0" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
                             <constraints>
-                                <constraint firstAttribute="width" constant="30" id="5Tc-z7-8YH"/>
-                                <constraint firstItem="gbJ-5K-kkH" firstAttribute="centerX" secondItem="hrI-E4-i0P" secondAttribute="centerX" id="8Zh-Qa-RO5"/>
+                                <constraint firstAttribute="width" constant="65" id="5Tc-z7-8YH"/>
+                                <constraint firstItem="gbJ-5K-kkH" firstAttribute="leading" secondItem="hrI-E4-i0P" secondAttribute="leading" constant="5" id="8Zh-Qa-ld5"/>
                                 <constraint firstItem="gbJ-5K-kkH" firstAttribute="centerY" secondItem="hrI-E4-i0P" secondAttribute="centerY" id="GWi-vk-WIG"/>
+                                <constraint firstItem="Flt-lb-Txt" firstAttribute="leading" secondItem="gbJ-5K-kkH" secondAttribute="trailing" constant="4" id="Flt-ld-CON"/>
+                                <constraint firstItem="Flt-lb-Txt" firstAttribute="centerY" secondItem="hrI-E4-i0P" secondAttribute="centerY" id="Flt-cy-CON"/>
                                 <constraint firstItem="xIk-dk-aBf" firstAttribute="top" secondItem="hrI-E4-i0P" secondAttribute="top" id="Rmc-zy-IUn"/>
                                 <constraint firstAttribute="bottom" secondItem="xIk-dk-aBf" secondAttribute="bottom" id="ffH-I7-Tc6"/>
                                 <constraint firstItem="xIk-dk-aBf" firstAttribute="leading" secondItem="hrI-E4-i0P" secondAttribute="leading" id="kO5-hK-Eox"/>

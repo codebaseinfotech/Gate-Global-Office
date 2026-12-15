@@ -35,7 +35,7 @@ class CreateEventVC: UIViewController {
     private var goldColor: UIColor { UIColor(red: 0.898, green: 0.784, blue: 0.314, alpha: 1.0) }
     private var screenBg: UIColor { UIColor(red: 0.929, green: 0.929, blue: 0.929, alpha: 1.0) }
     private var cardBg: UIColor { .white }
-    private var fieldBg: UIColor { UIColor(red: 0.957, green: 0.957, blue: 0.957, alpha: 1.0) }
+    private var fieldBg: UIColor { .white } // matches Android bg_edittext: white fill
     private var grayText: UIColor { UIColor(red: 0.502, green: 0.502, blue: 0.502, alpha: 1.0) }
     private var darkText: UIColor { UIColor(red: 0.149, green: 0.149, blue: 0.149, alpha: 1.0) }
 
@@ -47,12 +47,88 @@ class CreateEventVC: UIViewController {
     private var eventType: String = "Meeting"
     private var selectedColorHex: String = "#4A93D2"
     private var selectedColorKey: String?
-    private var meetingProvider: String = "Custom"
+    private var colorPickerOverlay: UIView?
+    private var providerPickerOverlay: UIView?
+    private var repeatPickerOverlay: UIView?
+    private var alertPickerOverlay: UIView?
+    private var alertPickerIsSecond = false
+    private weak var alertAnchorView: UIView?
+    private weak var secondAlertAnchorView: UIView?
+    private var meetingProvider: String = "Custom Link"
     private var isAllDay: Bool = false
     private var startDate: Date?
     private var endDate: Date?
+    private var startTime: Date?
+    private var endTime: Date?
     private var selectedRepeat: String = "Never"
     private var selectedRepeatId: String = "never"
+
+    // Custom Repeat
+    private enum CustomRepeatFreq {
+        case daily, weekly, monthly, yearly
+        var label: String {
+            switch self { case .daily: return "Daily"; case .weekly: return "Weekly"
+                case .monthly: return "Monthly"; case .yearly: return "Yearly" }
+        }
+        var unit: String {
+            switch self { case .daily: return "Day"; case .weekly: return "Week"
+                case .monthly: return "Month"; case .yearly: return "Year" }
+        }
+        var apiKey: String {
+            switch self { case .daily: return "daily"; case .weekly: return "weekly"
+                case .monthly: return "monthly"; case .yearly: return "yearly" }
+        }
+    }
+    private struct CustomRepeatRule {
+        var frequency: CustomRepeatFreq = .weekly
+        var interval: Int = 1
+        var weeklyDays: Set<Int> = []
+        var monthlyMode: MonthlyMode = .each
+        var monthlyDays: Set<Int> = []
+        var monthlyOrdinal: Int = 0
+        var monthlyWeekday: Int = 0
+        var yearlyMonths: Set<Int> = []
+    }
+    private var selectedCustomRepeat: CustomRepeatRule?
+    private var customRepeatFreq: CustomRepeatFreq = .weekly
+    private var customRepeatInterval: Int = 1
+    private var customRepeatWeeklyDays: Set<Int> = []
+    private weak var repeatOptionsSheet: UIView?
+    private var repeatOptionsSheetBottomConstraint: NSLayoutConstraint?
+    private weak var repeatEveryField: UITextField?
+    private weak var repeatEveryUnitLbl: UILabel?
+    private weak var repeatWeekDayStack: UIStackView?
+    private weak var repeatFreqBtn: UIButton?
+    private var repeatFreqOverlay: UIView?
+    private var repeatWeekDayBtns: [UIButton] = []
+    // Monthly
+    private enum MonthlyMode { case each, onThe }
+    private var customRepeatMonthlyMode: MonthlyMode = .each
+    private var customRepeatMonthlyDays: Set<Int> = []
+    private var customRepeatMonthlyOrdinal: Int = 0   // 0-4: First/Second/Third/Fourth/Last
+    private var customRepeatMonthlyWeekday: Int = 0   // 0-6: Sun-Sat
+    private weak var repeatEachBtn: UIButton?
+    private weak var repeatOnTheBtn: UIButton?
+    private weak var repeatEachCircle: UIView?
+    private weak var repeatEachLabel: UILabel?
+    private weak var repeatOnTheCircle: UIView?
+    private weak var repeatOnTheLabel: UILabel?
+    private weak var repeatMonthlyEachGrid: UIView?
+    private weak var repeatMonthlyOnTheRow: UIView?
+    private weak var repeatOrdinalBtn: UIButton?
+    private weak var repeatWeekdayPickerBtn: UIButton?
+    private var repeatMonthDayBtns: [UIButton] = []
+    private var repeatOrdinalOverlay: UIView?
+    private var repeatWeekdayPickerOverlay: UIView?
+    private var repeatSmallPopupCallback: ((Int) -> Void)?
+    // Yearly
+    private var customRepeatYearlyMonths: Set<Int> = []
+    private weak var repeatYearlyGrid: UIView?
+    private var repeatMonthBtns: [UIButton] = []
+    // Section containers (shown/hidden per frequency)
+    private weak var repeatWeeklySection: UIView?
+    private weak var repeatMonthlySection: UIView?
+    private weak var repeatYearlySection: UIView?
     private var selectedAlert: String = "None"
     private var selectedAlertId: String = "none"
     private var selectedSecondAlert: String = "None"
@@ -84,9 +160,9 @@ class CreateEventVC: UIViewController {
 
     // MARK: - Header
     private let headerView = UIView()
-    private let btnBack = UIButton(type: .system)
+    private let btnBack = UIButton(type: .custom)
     private let lblTitle = UILabel()
-    private let btnSave = UIButton(type: .system)
+    private let btnSave = UIButton(type: .custom)
 
     // MARK: - Scroll
     private let scrollView = UIScrollView()
@@ -105,6 +181,9 @@ class CreateEventVC: UIViewController {
     private let meetingFieldsCard = UIView()
     private let txtMeetingLink = UITextField()
     private let btnProvider = UIButton(type: .system)
+    private let provIconBadge = UIView()
+    private let provIconImage = UIImageView()
+    private let lblProviderName = UILabel()
     private let txtLocation = UITextField()
 
     // MARK: - Vote Description
@@ -122,6 +201,7 @@ class CreateEventVC: UIViewController {
     private let btnEndTime = UIButton(type: .system)
     private let switchAllDay = UISwitch()
     private let btnRepeat = UIButton(type: .system)
+    private weak var repeatAnchorView: UIView?
 
     // MARK: - Vote Schedule
     private let voteScheduleCard = UIView()
@@ -265,29 +345,19 @@ class CreateEventVC: UIViewController {
             headerView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 56)
         ])
 
-        // Back button — gold pill with "< Back"
-        btnBack.setTitle("< Back", for: .normal)
-        btnBack.setTitleColor(UIColor(red: 0.18, green: 0.14, blue: 0.04, alpha: 1.0), for: .normal)
-        btnBack.titleLabel?.font = UIFont.boldSystemFont(ofSize: 13)
-        btnBack.backgroundColor = goldColor
-        btnBack.layer.cornerRadius = 14
-        btnBack.contentEdgeInsets = UIEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
-        btnBack.addTarget(self, action: #selector(tappedBack), for: .touchUpInside)
+        let darkGold = UIColor(red: 0.373, green: 0.325, blue: 0.129, alpha: 1) // #5F5321
+        setupPillButton(btnBack, title: "Back",
+                        icon: UIImage(named: "ic_arrow_left")?.resized(to: CGSize(width: 14, height: 14)),
+                        color: darkGold, action: #selector(tappedBack))
 
         let isDetail = { if case .detail = self.mode { return true }; return false }()
         lblTitle.text = isDetail ? "Event Details" : "Create Event"
-        lblTitle.textColor = darkText
-        lblTitle.font = UIFont.boldSystemFont(ofSize: 17)
+        lblTitle.textColor = tealColor
+        lblTitle.font = UIFont.boldSystemFont(ofSize: 15)
         lblTitle.textAlignment = .center
 
-        // Save button — gold pill with "Save Event +"
-        btnSave.setTitle("Save Event +", for: .normal)
-        btnSave.setTitleColor(UIColor(red: 0.18, green: 0.14, blue: 0.04, alpha: 1.0), for: .normal)
-        btnSave.titleLabel?.font = UIFont.boldSystemFont(ofSize: 13)
-        btnSave.backgroundColor = goldColor
-        btnSave.layer.cornerRadius = 14
-        btnSave.contentEdgeInsets = UIEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
-        btnSave.addTarget(self, action: #selector(tappedSave), for: .touchUpInside)
+        setupPillButton(btnSave, title: "Save Event +",
+                        icon: nil, color: darkGold, action: #selector(tappedSave))
 
         [btnBack, lblTitle, btnSave].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
@@ -297,11 +367,14 @@ class CreateEventVC: UIViewController {
             btnBack.leadingAnchor.constraint(equalTo: headerView.leadingAnchor, constant: 16),
             btnBack.bottomAnchor.constraint(equalTo: headerView.bottomAnchor, constant: -14),
 
-            lblTitle.centerXAnchor.constraint(equalTo: headerView.centerXAnchor),
-            lblTitle.bottomAnchor.constraint(equalTo: headerView.bottomAnchor, constant: -14),
-
             btnSave.trailingAnchor.constraint(equalTo: headerView.trailingAnchor, constant: -16),
-            btnSave.bottomAnchor.constraint(equalTo: headerView.bottomAnchor, constant: -14)
+            btnSave.bottomAnchor.constraint(equalTo: headerView.bottomAnchor, constant: -14),
+
+            // Title centered on screen, vertically aligned with the button centers
+            lblTitle.centerXAnchor.constraint(equalTo: headerView.centerXAnchor),
+            lblTitle.centerYAnchor.constraint(equalTo: btnBack.centerYAnchor),
+            lblTitle.leadingAnchor.constraint(greaterThanOrEqualTo: btnBack.trailingAnchor, constant: 8),
+            lblTitle.trailingAnchor.constraint(lessThanOrEqualTo: btnSave.leadingAnchor, constant: -8),
         ])
     }
 
@@ -383,63 +456,63 @@ class CreateEventVC: UIViewController {
 
     private func buildScopeView() -> UIView? {
         guard case .create(let targetType, _, let pathName, let trackName, let destinationName) = mode else {
-            // In detail mode, create a placeholder that will be populated later
-            let container = UIView()
-            container.isHidden = true
+            // In detail mode: always show "EVENT FOR" row (Android always shows it).
+            // Chips are added later by populateScopeView once detail loads.
+            let container = makeScopeRow(pathName: nil, trackName: nil, destinationName: nil, targetType: nil)
             scopeContainerView = container
             return container
         }
         guard let pathName = pathName, !pathName.isEmpty else { return nil }
 
-        return makeScopeRow(pathName: pathName, trackName: trackName, destinationName: destinationName, targetType: targetType)
+        return makeScopeRow(pathName: pathName as String?, trackName: trackName, destinationName: destinationName, targetType: targetType)
     }
 
-    private func makeScopeRow(pathName: String, trackName: String?, destinationName: String?, targetType: String?) -> UIView {
-        let row = UIView()
+    private func makeScopeRow(pathName: String?, trackName: String?, destinationName: String?, targetType: String?) -> UIView {
+        // Android bg_step_for_card: #FAFBFC fill, 8dp corners, #E3E6E8 1dp border
+        // paddingHorizontal=12dp, paddingVertical=10dp
+        let card = UIView()
+        card.backgroundColor = UIColor(red: 0.980, green: 0.984, blue: 0.988, alpha: 1) // #FAFBFC
+        card.layer.cornerRadius = 8
+        card.layer.borderWidth = 1
+        card.layer.borderColor = UIColor(red: 0.890, green: 0.902, blue: 0.910, alpha: 1).cgColor // #E3E6E8
+        card.layer.masksToBounds = true
+
+        let inner = UIStackView()
+        inner.axis = .horizontal
+        inner.spacing = 8
+        inner.alignment = .center
+        inner.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(inner)
+        NSLayoutConstraint.activate([
+            inner.topAnchor.constraint(equalTo: card.topAnchor, constant: 10),
+            inner.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -10),
+            inner.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 12),
+            inner.trailingAnchor.constraint(lessThanOrEqualTo: card.trailingAnchor, constant: -12),
+        ])
 
         let forLabel = UILabel()
         forLabel.text = "EVENT FOR"
         forLabel.font = UIFont.boldSystemFont(ofSize: 11)
-        forLabel.textColor = grayText
+        forLabel.textColor = UIColor(red: 0.537, green: 0.537, blue: 0.537, alpha: 1) // #898989 colorGrayMedium
         forLabel.setContentHuggingPriority(.required, for: .horizontal)
-        forLabel.translatesAutoresizingMaskIntoConstraints = false
+        inner.addArrangedSubview(forLabel)
 
         let chipsStack = UIStackView()
         chipsStack.axis = .horizontal
         chipsStack.spacing = 4
         chipsStack.alignment = .center
-        chipsStack.translatesAutoresizingMaskIntoConstraints = false
+        chipsStack.tag = 99   // used by populateScopeView to find and repopulate chips
+        inner.addArrangedSubview(chipsStack)
 
-        func scopeChip(_ text: String, icon: String, color: UIColor) -> UIView {
-            let wrapper = UIView()
-            wrapper.backgroundColor = color
-            wrapper.layer.cornerRadius = 6
-            wrapper.layer.masksToBounds = true
-
-            let img = UIImageView(image: UIImage(systemName: icon))
-            img.tintColor = .white
-            img.contentMode = .scaleAspectFit
-            img.translatesAutoresizingMaskIntoConstraints = false
-            img.widthAnchor.constraint(equalToConstant: 12).isActive = true
-            img.heightAnchor.constraint(equalToConstant: 12).isActive = true
-
+        func scopeChip(_ text: String, color: UIColor) -> UILabel {
             let lbl = UILabel()
-            lbl.text = text
+            lbl.text = "  \(text)  "
             lbl.font = UIFont.systemFont(ofSize: 12)
             lbl.textColor = .white
-            lbl.translatesAutoresizingMaskIntoConstraints = false
-
-            wrapper.addSubview(img)
-            wrapper.addSubview(lbl)
-            NSLayoutConstraint.activate([
-                img.leadingAnchor.constraint(equalTo: wrapper.leadingAnchor, constant: 7),
-                img.centerYAnchor.constraint(equalTo: wrapper.centerYAnchor),
-                lbl.leadingAnchor.constraint(equalTo: img.trailingAnchor, constant: 4),
-                lbl.trailingAnchor.constraint(equalTo: wrapper.trailingAnchor, constant: -7),
-                lbl.centerYAnchor.constraint(equalTo: wrapper.centerYAnchor),
-                wrapper.heightAnchor.constraint(equalToConstant: 28)
-            ])
-            return wrapper
+            lbl.backgroundColor = color
+            lbl.layer.cornerRadius = 6
+            lbl.layer.masksToBounds = true
+            return lbl
         }
 
         func arrow() -> UILabel {
@@ -450,28 +523,19 @@ class CreateEventVC: UIViewController {
             return lbl
         }
 
-        chipsStack.addArrangedSubview(scopeChip(pathName, icon: "arrow.triangle.branch", color: tealColor))
+        if let pathName = pathName, !pathName.isEmpty {
+            chipsStack.addArrangedSubview(scopeChip(pathName, color: tealColor))
+        }
         if let track = trackName, !track.isEmpty, targetType != "path" {
             chipsStack.addArrangedSubview(arrow())
-            chipsStack.addArrangedSubview(scopeChip(track, icon: "arrow.triangle.branch", color: UIColor(red: 0.42, green: 0.60, blue: 0.47, alpha: 1.0)))
+            chipsStack.addArrangedSubview(scopeChip(track, color: UIColor(red: 0.42, green: 0.60, blue: 0.47, alpha: 1)))
         }
         if let dest = destinationName, !dest.isEmpty, targetType == "destination" {
             chipsStack.addArrangedSubview(arrow())
-            chipsStack.addArrangedSubview(scopeChip(dest, icon: "mappin", color: UIColor(red: 0.75, green: 0.47, blue: 0.26, alpha: 1.0)))
+            chipsStack.addArrangedSubview(scopeChip(dest, color: UIColor(red: 0.75, green: 0.47, blue: 0.26, alpha: 1)))
         }
 
-        row.addSubview(forLabel)
-        row.addSubview(chipsStack)
-        NSLayoutConstraint.activate([
-            forLabel.leadingAnchor.constraint(equalTo: row.leadingAnchor),
-            forLabel.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            chipsStack.leadingAnchor.constraint(equalTo: forLabel.trailingAnchor, constant: 8),
-            chipsStack.trailingAnchor.constraint(lessThanOrEqualTo: row.trailingAnchor),
-            chipsStack.topAnchor.constraint(equalTo: row.topAnchor, constant: 4),
-            chipsStack.bottomAnchor.constraint(equalTo: row.bottomAnchor, constant: -4),
-            row.heightAnchor.constraint(greaterThanOrEqualToConstant: 36)
-        ])
-        return row
+        return card
     }
 
     // MARK: - Vote Schedule Card
@@ -579,7 +643,6 @@ class CreateEventVC: UIViewController {
         let scopeRow = buildScopeView()
         if let sv = scopeRow {
             stack.addArrangedSubview(sv)
-            stack.addArrangedSubview(divider())
         }
 
         stack.addArrangedSubview(fieldLabel("Event Type"))
@@ -654,7 +717,7 @@ class CreateEventVC: UIViewController {
             let lbl = UILabel()
             lbl.text = typeName
             lbl.font = UIFont.systemFont(ofSize: 14)
-            lbl.textColor = isSelected ? tealColor : darkText
+            lbl.textColor = darkText
 
             container.addArrangedSubview(radioOuter)
             container.addArrangedSubview(lbl)
@@ -704,7 +767,7 @@ class CreateEventVC: UIViewController {
                         }
                     }
                     if let lbl = sub as? UILabel {
-                        lbl.textColor = isSelected ? tealColor : darkText
+                        lbl.textColor = darkText
                     }
                 }
             }
@@ -714,9 +777,9 @@ class CreateEventVC: UIViewController {
     private func buildNameRow() -> UIView {
         let container = UIView()
         container.backgroundColor = fieldBg
-        container.layer.cornerRadius = 8
+        container.layer.cornerRadius = 6
         container.layer.borderWidth = 1
-        container.layer.borderColor = UIColor(white: 0.80, alpha: 1.0).cgColor
+        container.layer.borderColor = UIColor(red: 0.859, green: 0.859, blue: 0.859, alpha: 1).cgColor // #DBDBDB - matches Android bg_edittext stroke
 
         txtEventName.placeholder = "Add event name"
         txtEventName.font = UIFont.systemFont(ofSize: 14)
@@ -724,14 +787,16 @@ class CreateEventVC: UIViewController {
         txtEventName.backgroundColor = .clear
         txtEventName.translatesAutoresizingMaskIntoConstraints = false
 
-        viewColorDot.layer.cornerRadius = 10
+        viewColorDot.layer.cornerRadius = 10 // full circle (20/2)
         viewColorDot.backgroundColor = hexColor(selectedColorHex)
         viewColorDot.translatesAutoresizingMaskIntoConstraints = false
         viewColorDot.widthAnchor.constraint(equalToConstant: 20).isActive = true
         viewColorDot.heightAnchor.constraint(equalToConstant: 20).isActive = true
 
-        let chevron = UIImageView(image: UIImage(systemName: "chevron.down"))
-        chevron.tintColor = grayText
+        let chevronImg = UIImage(named: "ic_down_arrow") ?? UIImage(systemName: "chevron.down")
+        let chevron = UIImageView(image: chevronImg)
+        chevron.tintColor = UIColor(red: 0.537, green: 0.537, blue: 0.537, alpha: 1) // #898989
+        chevron.contentMode = .scaleAspectFit
         chevron.translatesAutoresizingMaskIntoConstraints = false
         chevron.widthAnchor.constraint(equalToConstant: 12).isActive = true
         chevron.heightAnchor.constraint(equalToConstant: 12).isActive = true
@@ -740,8 +805,8 @@ class CreateEventVC: UIViewController {
         colorStack.axis = .horizontal
         colorStack.spacing = 4
         colorStack.alignment = .center
-        colorStack.backgroundColor = UIColor(white: 0.88, alpha: 1.0)
-        colorStack.layer.cornerRadius = 6
+        colorStack.backgroundColor = UIColor(red: 0.933, green: 0.941, blue: 0.949, alpha: 1) // #EEF0F2
+        colorStack.layer.cornerRadius = 8
         colorStack.isLayoutMarginsRelativeArrangement = true
         colorStack.layoutMargins = UIEdgeInsets(top: 5, left: 5, bottom: 5, right: 5)
         colorStack.translatesAutoresizingMaskIntoConstraints = false
@@ -779,15 +844,15 @@ class CreateEventVC: UIViewController {
         stack.addArrangedSubview(fieldLabel("Meeting link"))
         stack.addArrangedSubview(buildMeetingLinkRow())
         stack.addArrangedSubview(fieldLabel("Location"))
-        stack.addArrangedSubview(fieldInput(textField: txtLocation, placeholder: "Add location", icon: "mappin"))
+        stack.addArrangedSubview(fieldInput(textField: txtLocation, placeholder: "Add location", icon: "ic_location_pin"))
     }
 
     private func buildMeetingLinkRow() -> UIView {
         let container = UIView()
         container.backgroundColor = fieldBg
-        container.layer.cornerRadius = 8
+        container.layer.cornerRadius = 6
         container.layer.borderWidth = 1
-        container.layer.borderColor = UIColor(white: 0.80, alpha: 1.0).cgColor
+        container.layer.borderColor = UIColor(red: 0.859, green: 0.859, blue: 0.859, alpha: 1).cgColor // #DBDBDB - matches Android bg_edittext stroke
 
         txtMeetingLink.placeholder = "Add meeting link"
         txtMeetingLink.font = UIFont.systemFont(ofSize: 14)
@@ -797,56 +862,61 @@ class CreateEventVC: UIViewController {
         txtMeetingLink.autocapitalizationType = .none
         txtMeetingLink.translatesAutoresizingMaskIntoConstraints = false
 
-        // Provider badge: dark square with link icon only + separate chevron
-        let provIconBg = UIView()
-        provIconBg.backgroundColor = UIColor(white: 0.35, alpha: 1.0)
-        provIconBg.layer.cornerRadius = 6
-        provIconBg.translatesAutoresizingMaskIntoConstraints = false
-        provIconBg.widthAnchor.constraint(equalToConstant: 32).isActive = true
-        provIconBg.heightAnchor.constraint(equalToConstant: 32).isActive = true
-
-        let linkIcon = UIImageView(image: UIImage(systemName: "link"))
-        linkIcon.tintColor = .white
-        linkIcon.contentMode = .scaleAspectFit
-        linkIcon.translatesAutoresizingMaskIntoConstraints = false
-        linkIcon.widthAnchor.constraint(equalToConstant: 16).isActive = true
-        linkIcon.heightAnchor.constraint(equalToConstant: 16).isActive = true
-        provIconBg.addSubview(linkIcon)
+        // Provider badge (32×32 colored bg + white icon inside) — matches Android ~32dp badge
+        provIconBadge.translatesAutoresizingMaskIntoConstraints = false
+        provIconBadge.widthAnchor.constraint(equalToConstant: 22).isActive = true
+        provIconBadge.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        
+        provIconImage.tintColor = .white
+        provIconImage.contentMode = .scaleAspectFit
+        provIconImage.translatesAutoresizingMaskIntoConstraints = false
+        provIconBadge.addSubview(provIconImage)
         NSLayoutConstraint.activate([
-            linkIcon.centerXAnchor.constraint(equalTo: provIconBg.centerXAnchor),
-            linkIcon.centerYAnchor.constraint(equalTo: provIconBg.centerYAnchor)
+            provIconImage.centerXAnchor.constraint(equalTo: provIconBadge.centerXAnchor),
+            provIconImage.centerYAnchor.constraint(equalTo: provIconBadge.centerYAnchor),
+            provIconImage.widthAnchor.constraint(equalToConstant: 14),
+            provIconImage.heightAnchor.constraint(equalToConstant: 14)
         ])
 
-        let provChevron = UIImageView(image: UIImage(systemName: "chevron.down"))
-        provChevron.tintColor = darkText
+        // Dropdown arrow — ic_down_arrow, gray tint
+        let provChevronImg = UIImage(named: "ic_down_arrow") ?? UIImage(systemName: "chevron.down")
+        let provChevron = UIImageView(image: provChevronImg)
+        provChevron.tintColor = UIColor(red: 0.537, green: 0.537, blue: 0.537, alpha: 1) // #898989
         provChevron.contentMode = .scaleAspectFit
         provChevron.translatesAutoresizingMaskIntoConstraints = false
-        provChevron.widthAnchor.constraint(equalToConstant: 16).isActive = true
-        provChevron.heightAnchor.constraint(equalToConstant: 16).isActive = true
+        provChevron.widthAnchor.constraint(equalToConstant: 12).isActive = true
+        provChevron.heightAnchor.constraint(equalToConstant: 12).isActive = true
 
-        // Hidden button for tap handling
+        // Chip container: #EEF0F2 bg, 8pt corners, 5pt padding (matches color picker chip)
+        let provChip = UIStackView(arrangedSubviews: [provIconBadge, provChevron])
+        provChip.axis = .horizontal
+        provChip.spacing = 6
+        provChip.alignment = .center
+        provChip.backgroundColor = UIColor(red: 0.933, green: 0.941, blue: 0.949, alpha: 1) // #EEF0F2
+        provChip.layer.cornerRadius = 8
+        provChip.isLayoutMarginsRelativeArrangement = true
+        provChip.layoutMargins = UIEdgeInsets(top: 5, left: 5, bottom: 5, right: 8)
+        provChip.translatesAutoresizingMaskIntoConstraints = false
+        let provTap = UITapGestureRecognizer(target: self, action: #selector(tappedProvider))
+        provChip.addGestureRecognizer(provTap)
+        provChip.isUserInteractionEnabled = true
+
         btnProvider.setTitle("", for: .normal)
         btnProvider.translatesAutoresizingMaskIntoConstraints = false
         btnProvider.addTarget(self, action: #selector(tappedProvider), for: .touchUpInside)
 
-        let provStack = UIStackView(arrangedSubviews: [provIconBg, provChevron])
-        provStack.axis = .horizontal
-        provStack.spacing = 4
-        provStack.alignment = .center
-        provStack.translatesAutoresizingMaskIntoConstraints = false
-        provStack.isUserInteractionEnabled = true
-        let provTap = UITapGestureRecognizer(target: self, action: #selector(tappedProvider))
-        provStack.addGestureRecognizer(provTap)
+        // Apply default provider icon/color
+        applyMeetingProviderIcon(meetingProvider)
 
         container.addSubview(txtMeetingLink)
-        container.addSubview(provStack)
+        container.addSubview(provChip)
         NSLayoutConstraint.activate([
             container.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
             txtMeetingLink.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 14),
             txtMeetingLink.centerYAnchor.constraint(equalTo: container.centerYAnchor),
-            txtMeetingLink.trailingAnchor.constraint(equalTo: provStack.leadingAnchor, constant: -8),
-            provStack.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -10),
-            provStack.centerYAnchor.constraint(equalTo: container.centerYAnchor)
+            txtMeetingLink.trailingAnchor.constraint(equalTo: provChip.leadingAnchor, constant: -8),
+            provChip.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -10),
+            provChip.centerYAnchor.constraint(equalTo: container.centerYAnchor)
         ])
         return container
     }
@@ -887,9 +957,9 @@ class CreateEventVC: UIViewController {
     private func buildDueDateCard() -> UIView {
         let card = UIView()
         card.backgroundColor = fieldBg
-        card.layer.cornerRadius = 8
+        card.layer.cornerRadius = 6
         card.layer.borderWidth = 1
-        card.layer.borderColor = UIColor(white: 0.80, alpha: 1.0).cgColor
+        card.layer.borderColor = UIColor(red: 0.859, green: 0.859, blue: 0.859, alpha: 1).cgColor // #DBDBDB - matches Android bg_edittext stroke
 
         let stack = UIStackView()
         stack.axis = .vertical
@@ -912,6 +982,9 @@ class CreateEventVC: UIViewController {
         allDayLabel.translatesAutoresizingMaskIntoConstraints = false
         switchAllDay.translatesAutoresizingMaskIntoConstraints = false
         switchAllDay.onTintColor = goldColor
+        switchAllDay.tintColor = UIColor(red: 0.871, green: 0.867, blue: 0.867, alpha: 1) // #DEDDDD off-track
+        switchAllDay.layer.cornerRadius = 16
+        switchAllDay.transform = CGAffineTransform(scaleX: 0.7, y: 0.7) // scale 51×31 → ~36×22, matches Android 36×20dp
         switchAllDay.addTarget(self, action: #selector(allDayToggled), for: .valueChanged)
         allDayRow.addSubview(allDayLabel)
         allDayRow.addSubview(switchAllDay)
@@ -942,6 +1015,7 @@ class CreateEventVC: UIViewController {
 
         let repeatRow = buildPickerRow(label: "Repeat", btn: btnRepeat, defaultText: "Never")
         btnRepeat.addTarget(self, action: #selector(tappedRepeat), for: .touchUpInside)
+        repeatAnchorView = repeatRow
         stack.addArrangedSubview(repeatRow)
 
         return card
@@ -957,23 +1031,33 @@ class CreateEventVC: UIViewController {
         lbl.textColor = grayText
         lbl.translatesAutoresizingMaskIntoConstraints = false
         lbl.setContentHuggingPriority(.required, for: .horizontal)
-        lbl.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         stylePickerButton(dateBtn)
         stylePickerButton(timeBtn)
-        dateBtn.translatesAutoresizingMaskIntoConstraints = false
-        timeBtn.translatesAutoresizingMaskIntoConstraints = false
+        // date fills remaining space (like Android weight=1); time wraps content at trailing
+        dateBtn.contentHorizontalAlignment = .left
+        dateBtn.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        dateBtn.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        timeBtn.contentHorizontalAlignment = .right
+        timeBtn.setContentHuggingPriority(.required, for: .horizontal)
+        timeBtn.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        let contentStack = UIStackView(arrangedSubviews: [dateBtn, timeBtn])
+        contentStack.axis = .horizontal
+        contentStack.spacing = 8
+        contentStack.alignment = .center
+        contentStack.distribution = .fill
+        contentStack.translatesAutoresizingMaskIntoConstraints = false
 
         row.addSubview(lbl)
-        row.addSubview(dateBtn)
-        row.addSubview(timeBtn)
+        row.addSubview(contentStack)
         NSLayoutConstraint.activate([
             lbl.leadingAnchor.constraint(equalTo: row.leadingAnchor),
             lbl.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            dateBtn.leadingAnchor.constraint(equalTo: lbl.trailingAnchor),
-            dateBtn.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            timeBtn.trailingAnchor.constraint(equalTo: row.trailingAnchor),
-            timeBtn.centerYAnchor.constraint(equalTo: row.centerYAnchor)
+            lbl.widthAnchor.constraint(equalToConstant: 64),
+            contentStack.leadingAnchor.constraint(equalTo: lbl.trailingAnchor),
+            contentStack.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            contentStack.centerYAnchor.constraint(equalTo: row.centerYAnchor)
         ])
         return row
     }
@@ -991,10 +1075,12 @@ class CreateEventVC: UIViewController {
 
         stylePickerButton(btn)
         btn.setTitle(defaultText, for: .normal)
+        btn.contentHorizontalAlignment = .left
         btn.translatesAutoresizingMaskIntoConstraints = false
 
-        let chevron = UIImageView(image: UIImage(systemName: "chevron.down"))
+        let chevron = UIImageView(image: UIImage(named: "ic_down_arrow")?.withRenderingMode(.alwaysTemplate))
         chevron.tintColor = grayText
+        chevron.contentMode = .scaleAspectFit
         chevron.translatesAutoresizingMaskIntoConstraints = false
         chevron.widthAnchor.constraint(equalToConstant: 14).isActive = true
         chevron.heightAnchor.constraint(equalToConstant: 14).isActive = true
@@ -1005,8 +1091,10 @@ class CreateEventVC: UIViewController {
         NSLayoutConstraint.activate([
             lbl.leadingAnchor.constraint(equalTo: row.leadingAnchor),
             lbl.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            lbl.widthAnchor.constraint(equalToConstant: 64),
             btn.leadingAnchor.constraint(equalTo: lbl.trailingAnchor),
             btn.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            btn.trailingAnchor.constraint(equalTo: chevron.leadingAnchor, constant: -8),
             chevron.trailingAnchor.constraint(equalTo: row.trailingAnchor),
             chevron.centerYAnchor.constraint(equalTo: row.centerYAnchor)
         ])
@@ -1026,23 +1114,28 @@ class CreateEventVC: UIViewController {
             col.addArrangedSubview(fieldLabel(label))
             stylePickerButton(btn)
             btn.setTitle(defaultText, for: .normal)
+            btn.contentHorizontalAlignment = .left
+            btn.setContentHuggingPriority(.defaultLow, for: .horizontal)
             let container = UIView()
             container.backgroundColor = fieldBg
-            container.layer.cornerRadius = 8
+            container.layer.cornerRadius = 6
             container.layer.borderWidth = 1
-            container.layer.borderColor = UIColor(white: 0.80, alpha: 1.0).cgColor
+            container.layer.borderColor = UIColor(red: 0.859, green: 0.859, blue: 0.859, alpha: 1).cgColor
             btn.translatesAutoresizingMaskIntoConstraints = false
-            let chevron = UIImageView(image: UIImage(systemName: "chevron.down"))
+            let chevron = UIImageView(image: UIImage(named: "ic_down_arrow")?.withRenderingMode(.alwaysTemplate))
             chevron.tintColor = grayText
+            chevron.contentMode = .scaleAspectFit
             chevron.translatesAutoresizingMaskIntoConstraints = false
             chevron.widthAnchor.constraint(equalToConstant: 14).isActive = true
             chevron.heightAnchor.constraint(equalToConstant: 14).isActive = true
+            chevron.setContentHuggingPriority(.required, for: .horizontal)
             container.addSubview(btn)
             container.addSubview(chevron)
             NSLayoutConstraint.activate([
                 container.heightAnchor.constraint(equalToConstant: 44),
                 btn.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 14),
-                btn.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+                btn.topAnchor.constraint(equalTo: container.topAnchor),
+                btn.bottomAnchor.constraint(equalTo: container.bottomAnchor),
                 btn.trailingAnchor.constraint(equalTo: chevron.leadingAnchor, constant: -4),
                 chevron.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -10),
                 chevron.centerYAnchor.constraint(equalTo: container.centerYAnchor)
@@ -1086,9 +1179,9 @@ class CreateEventVC: UIViewController {
         let inputRow = UIView()
         let container = UIView()
         container.backgroundColor = fieldBg
-        container.layer.cornerRadius = 8
+        container.layer.cornerRadius = 6
         container.layer.borderWidth = 1
-        container.layer.borderColor = UIColor(white: 0.80, alpha: 1.0).cgColor
+        container.layer.borderColor = UIColor(red: 0.859, green: 0.859, blue: 0.859, alpha: 1).cgColor // #DBDBDB - matches Android bg_edittext stroke
         txtExternalEmail.placeholder = "Enter email address"
         txtExternalEmail.font = UIFont.systemFont(ofSize: 14)
         txtExternalEmail.textColor = darkText
@@ -1622,7 +1715,7 @@ class CreateEventVC: UIViewController {
     private func fieldLabel(_ text: String) -> UILabel {
         let lbl = UILabel()
         lbl.text = text
-        lbl.font = UIFont.systemFont(ofSize: 13)
+        lbl.font = UIFont.boldSystemFont(ofSize: 13)
         lbl.textColor = tealColor
         return lbl
     }
@@ -1630,9 +1723,9 @@ class CreateEventVC: UIViewController {
     private func fieldInput(textField: UITextField, placeholder: String, icon: String? = nil) -> UIView {
         let container = UIView()
         container.backgroundColor = fieldBg
-        container.layer.cornerRadius = 8
+        container.layer.cornerRadius = 6
         container.layer.borderWidth = 1
-        container.layer.borderColor = UIColor(white: 0.80, alpha: 1.0).cgColor
+        container.layer.borderColor = UIColor(red: 0.859, green: 0.859, blue: 0.859, alpha: 1).cgColor // #DBDBDB - matches Android bg_edittext stroke
         container.heightAnchor.constraint(equalToConstant: 44).isActive = true
 
         textField.placeholder = placeholder
@@ -1643,7 +1736,8 @@ class CreateEventVC: UIViewController {
         container.addSubview(textField)
 
         if let iconName = icon {
-            let img = UIImageView(image: UIImage(systemName: iconName))
+            let image = UIImage(named: iconName)?.withRenderingMode(.alwaysTemplate) ?? UIImage(systemName: iconName)
+            let img = UIImageView(image: image)
             img.tintColor = grayText
             img.contentMode = .scaleAspectFit
             img.translatesAutoresizingMaskIntoConstraints = false
@@ -1671,6 +1765,30 @@ class CreateEventVC: UIViewController {
         btn.setTitleColor(darkText, for: .normal)
         btn.titleLabel?.font = UIFont.systemFont(ofSize: 14, weight: .medium)
         btn.contentHorizontalAlignment = .left
+    }
+
+    /// Builds a gold pill button matching Android `bg_create_step_button` layout.
+    /// Uses a plain UIButton with a background UIView overlay — avoids UIButton.Configuration
+    /// corner-radius conflicts and matches Android paddingH=12dp paddingV=6dp exactly.
+    private func setupPillButton(_ btn: UIButton, title: String, icon: UIImage?, color: UIColor, action: Selector) {
+        btn.setTitle(title, for: .normal)
+        btn.setTitleColor(color, for: .normal)
+        btn.titleLabel?.font = UIFont.boldSystemFont(ofSize: 12)
+        if let img = icon {
+            btn.setImage(img.withRenderingMode(.alwaysTemplate), for: .normal)
+            btn.tintColor = color
+            // Push title 6pt right of icon
+            btn.imageEdgeInsets = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 6)
+            btn.contentEdgeInsets = UIEdgeInsets(top: 7, left: 12, bottom: 7, right: 12)
+        } else {
+            btn.contentEdgeInsets = UIEdgeInsets(top: 7, left: 12, bottom: 7, right: 12)
+        }
+        btn.backgroundColor = goldColor
+        // Fixed height so cornerRadius = height/2 always produces a perfect pill
+        btn.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        btn.layer.cornerRadius = 17
+        btn.clipsToBounds = true
+        btn.addTarget(self, action: action, for: .touchUpInside)
     }
 
     private func divider() -> UIView {
@@ -1776,26 +1894,38 @@ class CreateEventVC: UIViewController {
     // MARK: - Scope View Population (detail mode)
 
     private func populateScopeView(from scope: EventScope) {
-        guard let container = scopeContainerView, let path = scope.path?.name, !path.isEmpty else { return }
-
-        container.subviews.forEach { $0.removeFromSuperview() }
-
-        let row = makeScopeRow(
-            pathName: path,
-            trackName: scope.track?.name,
-            destinationName: scope.destination?.name,
-            targetType: scope.destination?.name != nil ? "destination" : (scope.track?.name != nil ? "track" : "path")
-        )
-        row.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(row)
-        NSLayoutConstraint.activate([
-            row.topAnchor.constraint(equalTo: container.topAnchor),
-            row.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            row.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            row.trailingAnchor.constraint(equalTo: container.trailingAnchor)
-        ])
-
-        container.isHidden = false
+        guard let container = scopeContainerView else { return }
+        // Rebuild chips inside the existing container
+        // Find the chipsStack tag=99 set during makeScopeRow
+        if let chipsStack = container.viewWithTag(99) as? UIStackView {
+            chipsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+            func scopeChip(_ text: String, color: UIColor) -> UIView {
+                let lbl = UILabel()
+                lbl.text = "  \(text)  "
+                lbl.font = UIFont.systemFont(ofSize: 12)
+                lbl.textColor = .white
+                lbl.backgroundColor = color
+                lbl.layer.cornerRadius = 6
+                lbl.layer.masksToBounds = true
+                return lbl
+            }
+            func arrow() -> UILabel {
+                let lbl = UILabel(); lbl.text = "›"
+                lbl.font = UIFont.systemFont(ofSize: 14); lbl.textColor = grayText; return lbl
+            }
+            if let path = scope.path?.name, !path.isEmpty {
+                chipsStack.addArrangedSubview(scopeChip(path, color: tealColor))
+            }
+            let targetType = scope.destination?.name != nil ? "destination" : (scope.track?.name != nil ? "track" : "path")
+            if let track = scope.track?.name, !track.isEmpty, targetType != "path" {
+                chipsStack.addArrangedSubview(arrow())
+                chipsStack.addArrangedSubview(scopeChip(track, color: UIColor(red: 0.42, green: 0.60, blue: 0.47, alpha: 1)))
+            }
+            if let dest = scope.destination?.name, !dest.isEmpty, targetType == "destination" {
+                chipsStack.addArrangedSubview(arrow())
+                chipsStack.addArrangedSubview(scopeChip(dest, color: UIColor(red: 0.75, green: 0.47, blue: 0.26, alpha: 1)))
+            }
+        }
     }
 
     // MARK: - Form Editable State
@@ -1822,7 +1952,7 @@ class CreateEventVC: UIViewController {
 
         // Color picker + provider
         viewColorDot.superview?.isUserInteractionEnabled = editable
-        btnProvider.isEnabled = editable
+        provIconBadge.superview?.superview?.isUserInteractionEnabled = editable
 
         // Event type radio
         eventTypeStack.isUserInteractionEnabled = editable
@@ -1856,12 +1986,14 @@ class CreateEventVC: UIViewController {
 
         txtEventName.text = detail.title
 
-        // Event type
+        // Event type — lock after populating (Android: type can't be changed on existing events)
         if let type = detail.eventType, ["Meeting", "Reminder", "Vote"].contains(type) {
             eventType = type
             updateEventTypeRadio()
             updateTypeVisibility()
         }
+        eventTypeStack.isUserInteractionEnabled = false
+        eventTypeStack.alpha = 0.6
 
         // Color
         if let hex = detail.color {
@@ -1876,7 +2008,7 @@ class CreateEventVC: UIViewController {
             txtLocation.text = meeting.location
             if let provider = meeting.provider {
                 meetingProvider = provider
-                btnProvider.setTitle(provider, for: .normal)
+                applyMeetingProviderIcon(provider)
             }
         }
 
@@ -1901,10 +2033,12 @@ class CreateEventVC: UIViewController {
             endDate = d
             btnEndDate.setTitle(displayFmt.string(from: d), for: .normal)
         }
-        if let startTime = detail.dueDate?.startTime, let d = timeFmt.date(from: startTime) {
+        if let startTimeStr = detail.dueDate?.startTime, let d = timeFmt.date(from: startTimeStr) {
+            startTime = d
             btnStartTime.setTitle(displayTimeFmt.string(from: d), for: .normal)
         }
-        if let endTime = detail.dueDate?.endTime, let d = timeFmt.date(from: endTime) {
+        if let endTimeStr = detail.dueDate?.endTime, let d = timeFmt.date(from: endTimeStr) {
+            endTime = d
             btnEndTime.setTitle(displayTimeFmt.string(from: d), for: .normal)
         }
         isAllDay = detail.dueDate?.isAllDay ?? false
@@ -2012,27 +2146,36 @@ class CreateEventVC: UIViewController {
     }
 
     @objc private func tappedSave() {
-        guard let name = txtEventName.text, !name.isEmpty else {
+        // 1. Name required (matches Android: error_event_name_required)
+        let name = txtEventName.text?.trimmingCharacters(in: .whitespaces) ?? ""
+        guard !name.isEmpty else {
             showToast("Please enter an event name")
+            txtEventName.becomeFirstResponder()
             return
         }
 
-        // End date must not be before start date
+        // 2. Scope required in create mode (matches Android: error_step_target_missing)
+        if case .create(_, let targetId, _, _, _) = mode, targetId == nil {
+            showToast("Missing path context. Please reopen from a path.")
+            return
+        }
+
+        // 3. End time must be after start (matches Android: error_event_end_before_start)
         if let start = startDate, let end = endDate, end < start {
-            showToast("End date cannot be before start date")
+            showToast("End time must be after the start time")
             return
         }
 
-        // Vote: validate questions and options
+        // 4. Vote: validate questions and options (matches Android: validateVote())
         if eventType == "Vote" {
-            for (i, q) in voteQuestions.enumerated() {
+            for q in voteQuestions {
                 if q.question.trimmingCharacters(in: .whitespaces).isEmpty {
-                    showToast("Question \(i + 1) cannot be empty")
+                    showToast("Enter the question for every vote")
                     return
                 }
                 let filledOptions = q.options.filter { !$0.label.trimmingCharacters(in: .whitespaces).isEmpty }
                 if filledOptions.count < 2 {
-                    showToast("Question \(i + 1) must have at least 2 options")
+                    showToast("Each question needs at least two options")
                     return
                 }
             }
@@ -2086,17 +2229,30 @@ class CreateEventVC: UIViewController {
 
         if let start = startDate {
             strParams["start_date"] = fmt.string(from: start)
-            if !isAllDay { strParams["start_time"] = timeFmt.string(from: start) }
+            if !isAllDay, let st = startTime { strParams["start_time"] = timeFmt.string(from: st) }
         }
         if let end = endDate {
             strParams["end_date"] = fmt.string(from: end)
-            if !isAllDay { strParams["end_time"] = timeFmt.string(from: end) }
+            if !isAllDay, let et = endTime { strParams["end_time"] = timeFmt.string(from: et) }
         }
 
         strParams["is_all_day"] = isAllDay ? "1" : "0"
-        if !selectedRepeatId.isEmpty { strParams["repeat"] = selectedRepeatId }
-        if !selectedAlertId.isEmpty { strParams["alert_1"] = selectedAlertId }
-        if !selectedSecondAlertId.isEmpty { strParams["alert_2"] = selectedSecondAlertId }
+        if let custom = selectedCustomRepeat {
+            strParams["repeat_enabled"] = "1"
+            strParams["repeat_frequency"] = custom.frequency.apiKey
+            strParams["repeat_config[interval]"] = "\(custom.interval)"
+            if custom.frequency == .weekly && !custom.weeklyDays.isEmpty {
+                // sent as repeat_config[days_of_week][] array
+                for day in custom.weeklyDays.sorted() {
+                    // arrayParams handled below; store encoded
+                    strParams["repeat_config[days_of_week][\(day)]"] = "\(day)"
+                }
+            }
+        } else if !selectedRepeatId.isEmpty && selectedRepeatId != "never" {
+            strParams["repeat"] = selectedRepeatId
+        }
+        if !selectedAlertId.isEmpty && selectedAlertId != "none" { strParams["alert_1"] = selectedAlertId }
+        if !selectedSecondAlertId.isEmpty && selectedSecondAlertId != "none" { strParams["alert_2"] = selectedSecondAlertId }
 
         // Arrays in bracket notation
         for (i, email) in externalEmails.enumerated() {
@@ -2142,58 +2298,280 @@ class CreateEventVC: UIViewController {
     }
 
     @objc private func tappedColorPicker() {
-        if !colorTags.isEmpty {
-            // Show API color tags
-            let alert = UIAlertController(title: "Select Color", message: nil, preferredStyle: .actionSheet)
-            for tag in colorTags {
-                let title = tag.key ?? tag.hex ?? "Color"
-                let action = UIAlertAction(title: title, style: .default) { [weak self] _ in
-                    self?.selectedColorKey = tag.key
-                    self?.selectedColorHex = tag.hex ?? "#4A93D2"
-                    self?.viewColorDot.backgroundColor = self?.hexColor(tag.hex ?? "#4A93D2")
-                }
-                alert.addAction(action)
-            }
-            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-            if let popover = alert.popoverPresentationController {
-                popover.sourceView = viewColorDot
-            }
-            present(alert, animated: true)
-        } else {
-            // Fallback: hardcoded colors
-            let colors = ["#E53935", "#D81B60", "#8E24AA", "#3949AB", "#1E88E5",
-                          "#039BE5", "#00ACC1", "#00897B", "#43A047", "#7CB342",
-                          "#F4511E", "#F6BF26", "#33B679", "#0B8043", "#616161"]
-            let alert = UIAlertController(title: "Select Color", message: nil, preferredStyle: .actionSheet)
-            colors.forEach { hex in
-                let action = UIAlertAction(title: hex, style: .default) { [weak self] _ in
-                    self?.selectedColorHex = hex
-                    self?.viewColorDot.backgroundColor = self?.hexColor(hex)
-                }
-                alert.addAction(action)
-            }
-            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-            present(alert, animated: true)
+        // Dismiss if already open
+        if colorPickerOverlay != nil { dismissColorPopup(); return }
+
+        // Use API tags or fall back to hardcoded palette
+        struct FallbackTag { let key: String?; let hex: String? }
+        let fallbackPalette: [ColorTag] = [
+            "#E53935", "#D81B60", "#8E24AA", "#3949AB",
+            "#1E88E5", "#039BE5", "#00ACC1", "#00897B",
+            "#43A047", "#7CB342", "#F4511E", "#F6BF26"
+        ].map { ColorTag(key: nil, hex: $0) }
+        let tags = colorTags.isEmpty ? fallbackPalette : colorTags
+
+        // Anchor: colorStack chip (superview of viewColorDot), converted to window coordinates
+        guard let chipView = viewColorDot.superview,
+              let window = view.window else { return }
+        let chipFrame = chipView.convert(chipView.bounds, to: window)
+
+        // Full-screen invisible overlay added to window so it sits above scroll view
+        let overlay = UIView(frame: window.bounds)
+        overlay.backgroundColor = .clear
+        let overlayTap = UITapGestureRecognizer(target: self, action: #selector(dismissColorPopup))
+        overlay.addGestureRecognizer(overlayTap)
+        window.addSubview(overlay)
+        colorPickerOverlay = overlay
+
+        // Popup dimensions
+        let popupW: CGFloat = 240
+        let rowH: CGFloat = 44
+        let vPad: CGFloat = 8
+        let totalH = CGFloat(tags.count) * rowH + vPad * 2
+        let popupH = min(totalH, 360)
+        var popupX = chipFrame.maxX - popupW
+        if popupX < 8 { popupX = 8 }
+        let popupY = chipFrame.maxY + 4
+
+        // Card container
+        let popup = UIView(frame: CGRect(x: popupX, y: popupY, width: popupW, height: popupH))
+        popup.backgroundColor = .white
+        popup.layer.cornerRadius = 8
+        popup.layer.borderWidth = 1
+        popup.layer.borderColor = UIColor(white: 0.88, alpha: 1).cgColor
+        popup.layer.shadowColor = UIColor.black.cgColor
+        popup.layer.shadowOpacity = 0.14
+        popup.layer.shadowRadius = 8
+        popup.layer.shadowOffset = CGSize(width: 0, height: 2)
+        overlay.addSubview(popup)
+
+        // Scroll view fills card
+        let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: popupW, height: popupH))
+        scroll.showsVerticalScrollIndicator = false
+        scroll.layer.cornerRadius = 8
+        scroll.clipsToBounds = true
+        popup.addSubview(scroll)
+
+        // Rows
+        var yOff = vPad
+        let hPad: CGFloat = 10
+        let circleSize: CGFloat = 26
+        for (i, tag) in tags.enumerated() {
+            let btn = UIButton(type: .custom)
+            btn.frame = CGRect(x: 0, y: yOff, width: popupW, height: rowH)
+            btn.tag = i
+
+            // Highlight background on press
+            let hlView = UIView(frame: btn.bounds)
+            hlView.backgroundColor = UIColor(white: 0.95, alpha: 1)
+            hlView.isHidden = true
+            hlView.tag = 777
+            btn.addSubview(hlView)
+            btn.addTarget(self, action: #selector(colorRowHighlight(_:)), for: .touchDown)
+            btn.addTarget(self, action: #selector(colorRowUnhighlight(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
+            btn.addTarget(self, action: #selector(colorTagRowTapped(_:)), for: .touchUpInside)
+
+            // Colored circle
+            let circle = UIView(frame: CGRect(x: hPad, y: (rowH - circleSize) / 2, width: circleSize, height: circleSize))
+            circle.layer.cornerRadius = circleSize / 2
+            circle.backgroundColor = hexColor(tag.hex ?? "#999999")
+            circle.isUserInteractionEnabled = false
+            btn.addSubview(circle)
+
+            // Label
+            let lbl = UILabel(frame: CGRect(x: hPad + circleSize + 12, y: 0, width: popupW - hPad - circleSize - 12 - hPad, height: rowH))
+            lbl.text = tag.label ?? tag.key ?? tag.hex ?? "Color"
+            lbl.font = UIFont.systemFont(ofSize: 14)
+            lbl.textColor = darkText
+            lbl.isUserInteractionEnabled = false
+            btn.addSubview(lbl)
+
+            scroll.addSubview(btn)
+            yOff += rowH
         }
+        scroll.contentSize = CGSize(width: popupW, height: yOff + vPad)
+    }
+
+    @objc private func colorRowHighlight(_ sender: UIButton) {
+        sender.viewWithTag(777)?.isHidden = false
+    }
+
+    @objc private func colorRowUnhighlight(_ sender: UIButton) {
+        sender.viewWithTag(777)?.isHidden = true
+    }
+
+    @objc private func colorTagRowTapped(_ sender: UIButton) {
+        let i = sender.tag
+        let fallbackHexes = ["#E53935", "#D81B60", "#8E24AA", "#3949AB",
+                              "#1E88E5", "#039BE5", "#00ACC1", "#00897B",
+                              "#43A047", "#7CB342", "#F4511E", "#F6BF26"]
+        let activeTags = colorTags.isEmpty
+            ? fallbackHexes.map { ColorTag(key: nil, hex: $0) }
+            : colorTags
+        guard i < activeTags.count else { return }
+        let tag = activeTags[i]
+        selectedColorKey = tag.key
+        selectedColorHex = tag.hex ?? "#4A93D2"
+        viewColorDot.backgroundColor = hexColor(selectedColorHex)
+        dismissColorPopup()
+    }
+
+    @objc private func dismissColorPopup() {
+        colorPickerOverlay?.removeFromSuperview()
+        colorPickerOverlay = nil
+    }
+
+    private func applyMeetingProviderIcon(_ name: String) {
+        struct ProviderStyle {
+            let color: UIColor
+            let cornerRadius: CGFloat
+            let icon: UIImage?
+        }
+        let iconConfig = UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
+        let fileVideoIcon = UIImage(named: "ic_file_video")?.withRenderingMode(.alwaysTemplate)
+        let styles: [String: ProviderStyle] = [
+            "Google Meet": ProviderStyle(
+                color: UIColor(red: 0.231, green: 0.541, blue: 0.243, alpha: 1),
+                cornerRadius: 8,
+                icon: fileVideoIcon
+            ),
+            "Zoom": ProviderStyle(
+                color: UIColor(red: 0.290, green: 0.549, blue: 0.969, alpha: 1),
+                cornerRadius: 16, // full circle
+                icon: fileVideoIcon
+            ),
+            "Microsoft Teams": ProviderStyle(
+                color: UIColor(red: 0.357, green: 0.373, blue: 0.780, alpha: 1),
+                cornerRadius: 8,
+                icon: UIImage(named: "ic_group")?.withRenderingMode(.alwaysTemplate)
+            ),
+            "Teams": ProviderStyle(
+                color: UIColor(red: 0.357, green: 0.373, blue: 0.780, alpha: 1),
+                cornerRadius: 8,
+                icon: UIImage(named: "ic_group")?.withRenderingMode(.alwaysTemplate)
+            ),
+            "Custom Link": ProviderStyle(
+                color: UIColor(red: 0.325, green: 0.408, blue: 0.471, alpha: 1),
+                cornerRadius: 8,
+                icon: UIImage(named: "ic_link")?.withRenderingMode(.alwaysTemplate)
+            ),
+            "Custom": ProviderStyle(
+                color: UIColor(red: 0.325, green: 0.408, blue: 0.471, alpha: 1),
+                cornerRadius: 8,
+                icon: UIImage(named: "ic_link")?.withRenderingMode(.alwaysTemplate)
+            )
+        ]
+        let style = styles[name] ?? styles["Custom Link"]!
+        provIconBadge.backgroundColor = style.color
+        provIconBadge.layer.cornerRadius = style.cornerRadius
+        provIconImage.image = style.icon
+
+        // Update placeholder to match selected provider — matches Android behavior
+        let placeholders: [String: String] = [
+            "Google Meet": "Paste Google Meet link",
+            "Zoom": "Paste Zoom link",
+            "Microsoft Teams": "Paste Teams link",
+            "Teams": "Paste Teams link",
+            "Custom Link": "Add meeting link",
+            "Custom": "Add meeting link"
+        ]
+        txtMeetingLink.placeholder = placeholders[name] ?? "Add meeting link"
     }
 
     @objc private func tappedProvider() {
-        let options = ["Google Meet", "Zoom", "Teams", "Custom"]
-        let alert = UIAlertController(title: "Meeting Provider", message: nil, preferredStyle: .actionSheet)
-        options.forEach { option in
-            alert.addAction(UIAlertAction(title: option, style: .default) { [weak self] _ in
-                self?.meetingProvider = option
-                self?.btnProvider.setTitle(option, for: .normal)
-            })
+        if providerPickerOverlay != nil { dismissProviderPopup(); return }
+
+        let options = ["Google Meet", "Zoom", "Microsoft Teams", "Custom Link"]
+        guard let window = view.window else { return }
+
+        // Anchor below the provIconBadge (chip area)
+        let anchor = provIconBadge.superview ?? provIconBadge
+        let anchorFrame = anchor.convert(anchor.bounds, to: window)
+
+        // Full-screen invisible tap-to-dismiss overlay
+        let overlay = UIView(frame: window.bounds)
+        overlay.backgroundColor = .clear
+        overlay.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dismissProviderPopup)))
+        window.addSubview(overlay)
+        providerPickerOverlay = overlay
+
+        // Popup dimensions
+        let rowH: CGFloat = 48
+        let popupW: CGFloat = 200
+        let popupH: CGFloat = CGFloat(options.count) * rowH
+
+        // Position: right-align below the chip
+        var popupX = anchorFrame.maxX - popupW
+        if popupX < 8 { popupX = 8 }
+        let popupY = anchorFrame.maxY + 4
+
+        let popup = UIView(frame: CGRect(x: popupX, y: popupY, width: popupW, height: popupH))
+        popup.backgroundColor = .white
+        popup.layer.cornerRadius = 8
+        popup.layer.shadowColor = UIColor.black.cgColor
+        popup.layer.shadowOpacity = 0.14
+        popup.layer.shadowRadius = 8
+        popup.layer.shadowOffset = CGSize(width: 0, height: 2)
+        overlay.addSubview(popup)
+
+        for (i, option) in options.enumerated() {
+            let btn = UIButton(type: .custom)
+            btn.frame = CGRect(x: 0, y: CGFloat(i) * rowH, width: popupW, height: rowH)
+            btn.tag = i
+            btn.setTitle(option, for: .normal)
+            btn.setTitleColor(darkText, for: .normal)
+            btn.titleLabel?.font = UIFont.systemFont(ofSize: 14)
+            btn.contentHorizontalAlignment = .left
+            btn.contentEdgeInsets = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
+            btn.addTarget(self, action: #selector(providerRowTapped(_:)), for: .touchUpInside)
+
+            // Divider below each row except last
+            if i < options.count - 1 {
+                let div = UIView(frame: CGRect(x: 16, y: rowH - 0.5, width: popupW - 32, height: 0.5))
+                div.backgroundColor = UIColor(white: 0.90, alpha: 1)
+                div.isUserInteractionEnabled = false
+                btn.addSubview(div)
+            }
+            popup.addSubview(btn)
         }
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        present(alert, animated: true)
+    }
+
+    @objc private func providerRowTapped(_ sender: UIButton) {
+        let options = ["Google Meet", "Zoom", "Microsoft Teams", "Custom Link"]
+        guard sender.tag < options.count else { dismissProviderPopup(); return }
+        let chosen = options[sender.tag]
+        meetingProvider = chosen
+        applyMeetingProviderIcon(chosen)
+        dismissProviderPopup()
+    }
+
+    @objc private func dismissProviderPopup() {
+        providerPickerOverlay?.removeFromSuperview()
+        providerPickerOverlay = nil
     }
 
     @objc private func allDayToggled() {
         isAllDay = switchAllDay.isOn
         btnStartTime.isHidden = isAllDay
         btnEndTime.isHidden = isAllDay
+        if !isAllDay { applyDefaultTimesIfNeeded() }
+    }
+
+    private func applyDefaultTimesIfNeeded() {
+        let fmt = DateFormatter()
+        fmt.dateFormat = "h:mm a"
+        if startTime == nil {
+            var comps = Calendar.current.dateComponents([.year,.month,.day], from: startDate ?? Date())
+            comps.hour = 0; comps.minute = 0
+            startTime = Calendar.current.date(from: comps)
+            btnStartTime.setTitle(fmt.string(from: startTime!), for: .normal)
+        }
+        if endTime == nil {
+            var comps = Calendar.current.dateComponents([.year,.month,.day], from: endDate ?? Date())
+            comps.hour = 23; comps.minute = 59
+            endTime = Calendar.current.date(from: comps)
+            btnEndTime.setTitle(fmt.string(from: endTime!), for: .normal)
+        }
     }
 
     @objc private func tappedStartDate() { showDatePicker(for: .startDate) }
@@ -2202,74 +2580,1319 @@ class CreateEventVC: UIViewController {
     @objc private func tappedEndTime() { showTimePicker(for: .endTime) }
 
     @objc private func tappedRepeat() {
-        let alert = UIAlertController(title: "Repeat", message: nil, preferredStyle: .actionSheet)
-        if !repeatOptions.isEmpty {
-            for item in repeatOptions {
-                alert.addAction(UIAlertAction(title: item.name ?? "", style: .default) { [weak self] _ in
-                    self?.selectedRepeat = item.name ?? ""
-                    self?.selectedRepeatId = item.id ?? ""
-                    self?.btnRepeat.setTitle(item.name, for: .normal)
-                })
-            }
-        } else {
-            let fallback = [("Never", "never"), ("Daily", "daily"), ("Weekly", "weekly"), ("Monthly", "monthly"), ("Yearly", "yearly")]
-            for (name, id) in fallback {
-                alert.addAction(UIAlertAction(title: name, style: .default) { [weak self] _ in
-                    self?.selectedRepeat = name
-                    self?.selectedRepeatId = id
-                    self?.btnRepeat.setTitle(name, for: .normal)
-                })
+        if repeatPickerOverlay != nil { dismissRepeatPopup(); return }
+
+        // Android: API presets filtered of "Custom" + "Custom" hardcoded at bottom
+        let presets: [(name: String, id: String)] = repeatOptions.isEmpty
+            ? [("Never","never"),("Hourly","hourly"),("Daily","daily"),("Weekdays","weekdays"),
+               ("Weekends","weekends"),("Weekly","weekly"),("Fortnightly","fortnightly"),
+               ("Monthly","monthly"),("Every 3 Months","every_3_months"),
+               ("Every 6 Months","every_6_months"),("Yearly","yearly")]
+            : repeatOptions.compactMap { item in
+                guard let name = item.name, let id = item.id,
+                      !name.lowercased().contains("custom") else { return nil }
+                return (name, id)
+              }
+        let items: [(name: String, id: String)] = presets + [("Custom", "custom")]
+
+        guard let window = view.window else { return }
+        let anchor = repeatAnchorView ?? btnRepeat
+        let anchorFrame = anchor.convert(anchor.bounds, to: window)
+
+        let overlay = UIView(frame: window.bounds)
+        overlay.backgroundColor = .clear
+        overlay.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dismissRepeatPopup)))
+        window.addSubview(overlay)
+        repeatPickerOverlay = overlay
+
+        let rowHeight: CGFloat = 44
+        let totalContentHeight = rowHeight * CGFloat(items.count)
+        let maxPopupHeight: CGFloat = 300
+        let popupHeight = min(totalContentHeight, maxPopupHeight)
+        let popupWidth = anchorFrame.width > 0 ? anchorFrame.width : (window.bounds.width - 32)
+        let popupLeft = anchorFrame.width > 0 ? anchorFrame.minX : 16
+
+        // Prefer below anchor; flip above only if no room below
+        var popupTop = anchorFrame.maxY + 2
+        if popupTop + popupHeight > window.bounds.height - 24 {
+            popupTop = max(24, anchorFrame.minY - popupHeight - 2)
+        }
+
+        let popup = UIView()
+        popup.backgroundColor = .white
+        popup.layer.cornerRadius = 8
+        popup.layer.shadowColor = UIColor.black.cgColor
+        popup.layer.shadowOpacity = 0.15
+        popup.layer.shadowRadius = 8
+        popup.layer.shadowOffset = CGSize(width: 0, height: 4)
+        popup.clipsToBounds = false
+        popup.translatesAutoresizingMaskIntoConstraints = false
+        overlay.addSubview(popup)
+
+        NSLayoutConstraint.activate([
+            popup.topAnchor.constraint(equalTo: overlay.topAnchor, constant: popupTop),
+            popup.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: popupLeft),
+            popup.widthAnchor.constraint(equalToConstant: popupWidth),
+            popup.heightAnchor.constraint(equalToConstant: popupHeight)
+        ])
+
+        // Scrollable container
+        let scrollView = UIScrollView()
+        scrollView.showsVerticalScrollIndicator = true
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.clipsToBounds = true
+        scrollView.layer.cornerRadius = 8
+        popup.addSubview(scrollView)
+        NSLayoutConstraint.activate([
+            scrollView.topAnchor.constraint(equalTo: popup.topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: popup.bottomAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: popup.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: popup.trailingAnchor)
+        ])
+
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 0
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: scrollView.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: scrollView.bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: scrollView.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor),
+            stack.widthAnchor.constraint(equalTo: scrollView.widthAnchor)
+        ])
+
+        for (index, item) in items.enumerated() {
+            let btn = UIButton(type: .system)
+            btn.setTitle(item.name, for: .normal)
+            btn.setTitleColor(darkText, for: .normal)
+            btn.titleLabel?.font = UIFont.systemFont(ofSize: 14)
+            btn.contentHorizontalAlignment = .left
+            btn.contentEdgeInsets = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
+            btn.tag = index
+            btn.heightAnchor.constraint(equalToConstant: rowHeight).isActive = true
+            btn.addTarget(self, action: #selector(repeatRowTapped(_:)), for: .touchUpInside)
+            stack.addArrangedSubview(btn)
+
+            if index < items.count - 1 {
+                let sep = UIView()
+                sep.backgroundColor = UIColor(red: 0.9, green: 0.9, blue: 0.9, alpha: 1)
+                sep.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
+                stack.addArrangedSubview(sep)
             }
         }
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        present(alert, animated: true)
+
+        popup.accessibilityIdentifier = items.map { "\($0.name)|\($0.id)" }.joined(separator: ",")
+    }
+
+    @objc private func repeatRowTapped(_ sender: UIButton) {
+        // btn → stack → scrollView → popup
+        guard let popup = sender.superview?.superview?.superview,
+              let encoded = popup.accessibilityIdentifier else { dismissRepeatPopup(); return }
+        let items = encoded.split(separator: ",").map { pair -> (String, String) in
+            let parts = pair.split(separator: "|", maxSplits: 1)
+            return (String(parts[0]), parts.count > 1 ? String(parts[1]) : "")
+        }
+        guard sender.tag < items.count else { dismissRepeatPopup(); return }
+        let chosen = items[sender.tag]
+        dismissRepeatPopup()
+
+        if chosen.1 == "custom" {
+            showRepeatOptionsSheet()
+            return
+        }
+
+        selectedRepeat = chosen.0
+        selectedRepeatId = chosen.1
+        selectedCustomRepeat = nil
+        btnRepeat.setTitle(chosen.0, for: .normal)
+    }
+
+    @objc private func dismissRepeatPopup() {
+        repeatPickerOverlay?.removeFromSuperview()
+        repeatPickerOverlay = nil
+    }
+
+    // MARK: - Repeat Options Bottom Sheet
+
+    private func showRepeatOptionsSheet() {
+        if let r = selectedCustomRepeat {
+            customRepeatFreq = r.frequency
+            customRepeatInterval = r.interval
+            customRepeatWeeklyDays = r.weeklyDays
+            customRepeatMonthlyMode = r.monthlyMode
+            customRepeatMonthlyDays = r.monthlyDays
+            customRepeatMonthlyOrdinal = r.monthlyOrdinal
+            customRepeatMonthlyWeekday = r.monthlyWeekday
+            customRepeatYearlyMonths = r.yearlyMonths
+        } else {
+            customRepeatFreq = .weekly
+            customRepeatInterval = 1
+            customRepeatWeeklyDays = []
+            customRepeatMonthlyMode = .each
+            customRepeatMonthlyDays = []
+            customRepeatMonthlyOrdinal = 0
+            customRepeatMonthlyWeekday = 0
+            customRepeatYearlyMonths = []
+        }
+
+        guard let window = view.window else { return }
+
+        let dimOverlay = UIView(frame: window.bounds)
+        dimOverlay.backgroundColor = UIColor.black.withAlphaComponent(0.4)
+        dimOverlay.tag = 9801
+        window.addSubview(dimOverlay)
+
+        let sheet = UIView()
+        sheet.backgroundColor = .white
+        sheet.layer.cornerRadius = 20
+        sheet.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        sheet.translatesAutoresizingMaskIntoConstraints = false
+        sheet.tag = 9802
+        window.addSubview(sheet)
+        repeatOptionsSheet = sheet
+
+        let sheetBottom = sheet.bottomAnchor.constraint(equalTo: window.bottomAnchor)
+        repeatOptionsSheetBottomConstraint = sheetBottom
+        // Max height cap — content drives actual height via scrollView hugging (added after scrollView is built)
+        let maxH = sheet.heightAnchor.constraint(lessThanOrEqualToConstant: window.bounds.height * 0.88)
+        maxH.priority = .required
+        NSLayoutConstraint.activate([
+            sheet.leadingAnchor.constraint(equalTo: window.leadingAnchor),
+            sheet.trailingAnchor.constraint(equalTo: window.trailingAnchor),
+            sheetBottom, maxH
+        ])
+
+        // Header
+        let header = UIView()
+        header.backgroundColor = tealColor
+        header.layer.cornerRadius = 20
+        header.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        header.translatesAutoresizingMaskIntoConstraints = false
+        sheet.addSubview(header)
+
+        let titleLbl = UILabel()
+        titleLbl.text = "Repeat Options"
+        titleLbl.font = UIFont.boldSystemFont(ofSize: 17)
+        titleLbl.textColor = .white
+        titleLbl.translatesAutoresizingMaskIntoConstraints = false
+        header.addSubview(titleLbl)
+
+        let closeBtn = UIButton(type: .system)
+        closeBtn.setImage(UIImage(systemName: "xmark"), for: .normal)
+        closeBtn.tintColor = .white
+        closeBtn.translatesAutoresizingMaskIntoConstraints = false
+        closeBtn.addTarget(self, action: #selector(dismissRepeatOptionsSheet), for: .touchUpInside)
+        header.addSubview(closeBtn)
+
+        NSLayoutConstraint.activate([
+            header.topAnchor.constraint(equalTo: sheet.topAnchor),
+            header.leadingAnchor.constraint(equalTo: sheet.leadingAnchor),
+            header.trailingAnchor.constraint(equalTo: sheet.trailingAnchor),
+            header.heightAnchor.constraint(equalToConstant: 56),
+            titleLbl.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 20),
+            titleLbl.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            closeBtn.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -16),
+            closeBtn.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            closeBtn.widthAnchor.constraint(equalToConstant: 32),
+            closeBtn.heightAnchor.constraint(equalToConstant: 32)
+        ])
+
+        // Scrollable body
+        let scrollView = UIScrollView()
+        scrollView.showsVerticalScrollIndicator = true
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        sheet.addSubview(scrollView)
+
+        let contentStack = UIStackView()
+        contentStack.axis = .vertical
+        contentStack.spacing = 0
+        contentStack.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.addSubview(contentStack)
+
+        // Cancel + OK buttons (fixed at bottom of sheet)
+        let cancelBtn = UIButton(type: .system)
+        cancelBtn.setTitle("Cancel", for: .normal)
+        cancelBtn.setTitleColor(.white, for: .normal)
+        cancelBtn.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .medium)
+        cancelBtn.backgroundColor = UIColor(red: 0.42, green: 0.42, blue: 0.42, alpha: 1)
+        cancelBtn.layer.cornerRadius = 22
+        cancelBtn.translatesAutoresizingMaskIntoConstraints = false
+        cancelBtn.addTarget(self, action: #selector(dismissRepeatOptionsSheet), for: .touchUpInside)
+        sheet.addSubview(cancelBtn)
+
+        let okBtn = UIButton(type: .system)
+        okBtn.setTitle("OK", for: .normal)
+        okBtn.setTitleColor(.white, for: .normal)
+        okBtn.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
+        okBtn.backgroundColor = tealColor
+        okBtn.layer.cornerRadius = 22
+        okBtn.translatesAutoresizingMaskIntoConstraints = false
+        okBtn.addTarget(self, action: #selector(confirmRepeatOptions), for: .touchUpInside)
+        sheet.addSubview(okBtn)
+
+        let safeBottom = window.safeAreaInsets.bottom
+        NSLayoutConstraint.activate([
+            cancelBtn.leadingAnchor.constraint(equalTo: sheet.leadingAnchor, constant: 24),
+            cancelBtn.heightAnchor.constraint(equalToConstant: 44),
+            cancelBtn.bottomAnchor.constraint(equalTo: sheet.bottomAnchor, constant: -(safeBottom + 16)),
+            okBtn.leadingAnchor.constraint(equalTo: cancelBtn.trailingAnchor, constant: 16),
+            okBtn.trailingAnchor.constraint(equalTo: sheet.trailingAnchor, constant: -24),
+            okBtn.heightAnchor.constraint(equalToConstant: 44),
+            okBtn.widthAnchor.constraint(equalTo: cancelBtn.widthAnchor),
+            okBtn.centerYAnchor.constraint(equalTo: cancelBtn.centerYAnchor),
+
+            scrollView.topAnchor.constraint(equalTo: header.bottomAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: sheet.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: sheet.trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: cancelBtn.topAnchor, constant: -12),
+
+            contentStack.topAnchor.constraint(equalTo: scrollView.topAnchor),
+            contentStack.bottomAnchor.constraint(equalTo: scrollView.bottomAnchor),
+            contentStack.leadingAnchor.constraint(equalTo: scrollView.leadingAnchor),
+            contentStack.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor),
+            contentStack.widthAnchor.constraint(equalTo: scrollView.widthAnchor)
+        ])
+
+        // Let scrollView hug its content — sheet height grows with content, capped by maxH above
+        let scrollHugs = scrollView.heightAnchor.constraint(equalTo: contentStack.heightAnchor)
+        scrollHugs.priority = UILayoutPriority(rawValue: 999)
+        scrollHugs.isActive = true
+
+        // Helper to add padded section to contentStack
+        func addSection(_ build: (UIStackView) -> Void) {
+            let wrapper = UIStackView()
+            wrapper.axis = .vertical
+            wrapper.spacing = 8
+            wrapper.layoutMargins = UIEdgeInsets(top: 16, left: 16, bottom: 8, right: 16)
+            wrapper.isLayoutMarginsRelativeArrangement = true
+            build(wrapper)
+            contentStack.addArrangedSubview(wrapper)
+        }
+
+        // ---- Frequency section ----
+        addSection { s in
+            let lbl = UILabel(); lbl.text = "Frequency:"; lbl.font = .systemFont(ofSize: 14, weight: .medium); lbl.textColor = self.tealColor; s.addArrangedSubview(lbl)
+            let btn = UIButton(type: .system)
+            btn.setTitle(self.customRepeatFreq.label, for: .normal)
+            btn.setTitleColor(self.darkText, for: .normal)
+            btn.titleLabel?.font = .systemFont(ofSize: 15)
+            btn.contentHorizontalAlignment = .left
+            btn.contentEdgeInsets = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 36)
+            btn.layer.borderWidth = 1; btn.layer.borderColor = UIColor(red:0.859,green:0.859,blue:0.859,alpha:1).cgColor
+            btn.layer.cornerRadius = 6
+            btn.heightAnchor.constraint(equalToConstant: 48).isActive = true
+            btn.addTarget(self, action: #selector(self.tappedRepeatFrequency), for: .touchUpInside)
+            let chev = UIImageView(image: UIImage(named:"ic_down_arrow")?.withRenderingMode(.alwaysTemplate))
+            chev.tintColor = self.grayText; chev.contentMode = .scaleAspectFit; chev.isUserInteractionEnabled = false
+            chev.translatesAutoresizingMaskIntoConstraints = false
+            btn.addSubview(chev)
+            NSLayoutConstraint.activate([chev.trailingAnchor.constraint(equalTo:btn.trailingAnchor,constant:-12), chev.centerYAnchor.constraint(equalTo:btn.centerYAnchor), chev.widthAnchor.constraint(equalToConstant:14), chev.heightAnchor.constraint(equalToConstant:14)])
+            s.addArrangedSubview(btn)
+            self.repeatFreqBtn = btn
+        }
+
+        // ---- Every section ----
+        addSection { s in
+            let lbl = UILabel(); lbl.text = "Every:"; lbl.font = .systemFont(ofSize: 14, weight: .medium); lbl.textColor = self.tealColor; s.addArrangedSubview(lbl)
+            let row = UIStackView(); row.axis = .horizontal; row.spacing = 12; row.alignment = .center
+            let field = UITextField()
+            field.text = "\(self.customRepeatInterval)"; field.keyboardType = .numberPad
+            field.font = .systemFont(ofSize: 16); field.textAlignment = .center; field.borderStyle = .none
+            field.layer.borderWidth = 1; field.layer.borderColor = UIColor(red:0.859,green:0.859,blue:0.859,alpha:1).cgColor
+            field.layer.cornerRadius = 6
+            field.widthAnchor.constraint(equalToConstant: 80).isActive = true
+            field.heightAnchor.constraint(equalToConstant: 48).isActive = true
+            self.repeatEveryField = field
+            let unitLbl = UILabel(); unitLbl.text = self.customRepeatFreq.unit; unitLbl.font = .systemFont(ofSize: 15); unitLbl.textColor = self.darkText
+            self.repeatEveryUnitLbl = unitLbl
+            row.addArrangedSubview(field); row.addArrangedSubview(unitLbl)
+            s.addArrangedSubview(row)
+        }
+
+        // ---- Weekly section (day circles) ----
+        let weeklySection = UIStackView()
+        weeklySection.axis = .vertical; weeklySection.spacing = 8
+        weeklySection.layoutMargins = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
+        weeklySection.isLayoutMarginsRelativeArrangement = true
+        weeklySection.isHidden = customRepeatFreq != .weekly
+        repeatWeeklySection = weeklySection
+
+        let dayStack = UIStackView(); dayStack.axis = .horizontal; dayStack.distribution = .fillEqually; dayStack.spacing = 4
+        let dayLabels = ["S","M","T","W","T","F","S"]
+        repeatWeekDayBtns = []
+        for (i, lbl) in dayLabels.enumerated() {
+            let btn = UIButton(type: .custom)
+            btn.setTitle(lbl, for: .normal)
+            btn.setTitleColor(darkText, for: .normal); btn.setTitleColor(.white, for: .selected)
+            btn.titleLabel?.font = .systemFont(ofSize: 13, weight: .medium)
+            btn.backgroundColor = .white; btn.layer.cornerRadius = 20
+            btn.layer.borderWidth = 1; btn.layer.borderColor = UIColor(red:0.8,green:0.8,blue:0.8,alpha:1).cgColor
+            btn.isSelected = customRepeatWeeklyDays.contains(i)
+            if btn.isSelected { btn.backgroundColor = tealColor; btn.layer.borderColor = tealColor.cgColor }
+            btn.tag = i; btn.heightAnchor.constraint(equalTo: btn.widthAnchor).isActive = true
+            btn.addTarget(self, action: #selector(repeatDayToggled(_:)), for: .touchUpInside)
+            dayStack.addArrangedSubview(btn); repeatWeekDayBtns.append(btn)
+        }
+        dayStack.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        weeklySection.addArrangedSubview(dayStack)
+        contentStack.addArrangedSubview(weeklySection)
+
+        // ---- Monthly section ----
+        let monthlySection = UIStackView()
+        monthlySection.axis = .vertical; monthlySection.spacing = 10
+        monthlySection.layoutMargins = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
+        monthlySection.isLayoutMarginsRelativeArrangement = true
+        monthlySection.isHidden = customRepeatFreq != .monthly
+        repeatMonthlySection = monthlySection
+
+        // Android layout: Each (radio) → day grid → On the (radio) → pickers — all vertical
+        let (eachRadioRow, eachCircleRef, eachLabelRef) = makeRadioRow(title: "Each", isOn: customRepeatMonthlyMode == .each, action: #selector(repeatMonthlyModeEach))
+        repeatEachCircle = eachCircleRef; repeatEachLabel = eachLabelRef
+        monthlySection.addArrangedSubview(eachRadioRow)
+
+        // Day grid 1-31 (Each mode)
+        let eachGrid = buildMonthDayGrid()
+        eachGrid.isHidden = customRepeatMonthlyMode != .each
+        repeatMonthlyEachGrid = eachGrid
+        monthlySection.addArrangedSubview(eachGrid)
+
+        // On the radio row
+        let (onTheRadioRow, onTheCircleRef, onTheLabelRef) = makeRadioRow(title: "On the", isOn: customRepeatMonthlyMode == .onThe, action: #selector(repeatMonthlyModeOnThe))
+        repeatOnTheCircle = onTheCircleRef; repeatOnTheLabel = onTheLabelRef
+        monthlySection.addArrangedSubview(onTheRadioRow)
+
+        // On the: ordinal + weekday row
+        let onTheRow = buildMonthlyOnTheRow()
+        onTheRow.isHidden = customRepeatMonthlyMode != .onThe
+        repeatMonthlyOnTheRow = onTheRow
+        monthlySection.addArrangedSubview(onTheRow)
+
+        contentStack.addArrangedSubview(monthlySection)
+
+        // ---- Yearly section (month grid) ----
+        let yearlySection = UIStackView()
+        yearlySection.axis = .vertical; yearlySection.spacing = 8
+        yearlySection.layoutMargins = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
+        yearlySection.isLayoutMarginsRelativeArrangement = true
+        yearlySection.isHidden = customRepeatFreq != .yearly
+        repeatYearlySection = yearlySection
+
+        let monthGrid = buildYearMonthGrid()
+        yearlySection.addArrangedSubview(monthGrid)
+        contentStack.addArrangedSubview(yearlySection)
+
+        // Animate
+        sheet.transform = CGAffineTransform(translationX: 0, y: 500)
+        UIView.animate(withDuration: 0.3, delay: 0, options: .curveEaseOut) { sheet.transform = .identity }
+    }
+
+    // Returns (containerView, circleView, labelView) for later appearance updates
+    private func makeRadioRow(title: String, isOn: Bool, action: Selector) -> (UIView, UIView, UILabel) {
+        let container = UIControl()
+        container.translatesAutoresizingMaskIntoConstraints = false
+
+        let circle = UIView()
+        circle.layer.cornerRadius = 11
+        circle.layer.borderWidth = 2
+        circle.layer.borderColor = (isOn ? tealColor : UIColor(red:0.75,green:0.75,blue:0.75,alpha:1)).cgColor
+        circle.backgroundColor = isOn ? tealColor : .white
+        circle.translatesAutoresizingMaskIntoConstraints = false
+        circle.widthAnchor.constraint(equalToConstant: 22).isActive = true
+        circle.heightAnchor.constraint(equalToConstant: 22).isActive = true
+
+        // White inner dot when selected
+        let dot = UIView()
+        dot.backgroundColor = .white
+        dot.layer.cornerRadius = 4
+        dot.alpha = isOn ? 1 : 0
+        dot.translatesAutoresizingMaskIntoConstraints = false
+        circle.addSubview(dot)
+        NSLayoutConstraint.activate([
+            dot.widthAnchor.constraint(equalToConstant: 8),
+            dot.heightAnchor.constraint(equalToConstant: 8),
+            dot.centerXAnchor.constraint(equalTo: circle.centerXAnchor),
+            dot.centerYAnchor.constraint(equalTo: circle.centerYAnchor)
+        ])
+
+        let lbl = UILabel()
+        lbl.text = title
+        lbl.font = .systemFont(ofSize: 15, weight: isOn ? .semibold : .regular)
+        lbl.textColor = isOn ? tealColor : darkText
+
+        let row = UIStackView(arrangedSubviews: [circle, lbl])
+        row.axis = .horizontal; row.spacing = 10; row.alignment = .center
+        row.translatesAutoresizingMaskIntoConstraints = false
+        row.isUserInteractionEnabled = false
+        container.addSubview(row)
+        NSLayoutConstraint.activate([
+            row.topAnchor.constraint(equalTo: container.topAnchor, constant: 6),
+            row.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -6),
+            row.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: container.trailingAnchor)
+        ])
+        container.addTarget(self, action: action, for: .touchUpInside)
+        return (container, circle, lbl)
+    }
+
+    private func buildMonthDayGrid() -> UIView {
+        let container = UIView()
+        container.translatesAutoresizingMaskIntoConstraints = false
+        let cellSize: CGFloat = 36
+        let cols = 7
+        let rows = 5
+        repeatMonthDayBtns = []
+        for day in 1...31 {
+            let col = (day - 1) % cols
+            let row = (day - 1) / cols
+            let btn = UIButton(type: .custom)
+            btn.setTitle("\(day)", for: .normal)
+            btn.setTitleColor(darkText, for: .normal); btn.setTitleColor(.white, for: .selected)
+            btn.titleLabel?.font = .systemFont(ofSize: 12)
+            btn.layer.cornerRadius = cellSize / 2; btn.layer.borderWidth = 1
+            btn.layer.borderColor = UIColor(red:0.8,green:0.8,blue:0.8,alpha:1).cgColor
+            btn.isSelected = customRepeatMonthlyDays.contains(day)
+            if btn.isSelected { btn.backgroundColor = tealColor; btn.layer.borderColor = tealColor.cgColor }
+            btn.tag = day
+            btn.addTarget(self, action: #selector(repeatMonthDayToggled(_:)), for: .touchUpInside)
+            btn.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(btn)
+            NSLayoutConstraint.activate([
+                btn.widthAnchor.constraint(equalToConstant: cellSize),
+                btn.heightAnchor.constraint(equalToConstant: cellSize),
+                btn.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: CGFloat(col) * (cellSize + 4)),
+                btn.topAnchor.constraint(equalTo: container.topAnchor, constant: CGFloat(row) * (cellSize + 4))
+            ])
+            repeatMonthDayBtns.append(btn)
+        }
+        let totalH = CGFloat(rows) * (cellSize + 4)
+        container.heightAnchor.constraint(equalToConstant: totalH).isActive = true
+        return container
+    }
+
+    private func buildMonthlyOnTheRow() -> UIView {
+        let stack = UIStackView(); stack.axis = .horizontal; stack.spacing = 8; stack.alignment = .center
+        stack.translatesAutoresizingMaskIntoConstraints = false
+
+        let ordinals = ["First","Second","Third","Fourth","Last"]
+        let ordBtn = UIButton(type: .system)
+        ordBtn.setTitle(ordinals[safe: customRepeatMonthlyOrdinal] ?? "First", for: .normal)
+        ordBtn.setTitleColor(darkText, for: .normal); ordBtn.titleLabel?.font = .systemFont(ofSize: 14)
+        ordBtn.contentHorizontalAlignment = .left; ordBtn.contentEdgeInsets = UIEdgeInsets(top:0,left:10,bottom:0,right:28)
+        ordBtn.layer.borderWidth = 1; ordBtn.layer.borderColor = UIColor(red:0.859,green:0.859,blue:0.859,alpha:1).cgColor
+        ordBtn.layer.cornerRadius = 6; ordBtn.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        ordBtn.addTarget(self, action: #selector(tappedRepeatOrdinal), for: .touchUpInside)
+        repeatOrdinalBtn = ordBtn
+
+        let weekdays = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]
+        let wdBtn = UIButton(type: .system)
+        wdBtn.setTitle(weekdays[safe: customRepeatMonthlyWeekday] ?? "Sunday", for: .normal)
+        wdBtn.setTitleColor(darkText, for: .normal); wdBtn.titleLabel?.font = .systemFont(ofSize: 14)
+        wdBtn.contentHorizontalAlignment = .left; wdBtn.contentEdgeInsets = UIEdgeInsets(top:0,left:10,bottom:0,right:28)
+        wdBtn.layer.borderWidth = 1; wdBtn.layer.borderColor = UIColor(red:0.859,green:0.859,blue:0.859,alpha:1).cgColor
+        wdBtn.layer.cornerRadius = 6; wdBtn.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        wdBtn.addTarget(self, action: #selector(tappedRepeatWeekdayPicker), for: .touchUpInside)
+        repeatWeekdayPickerBtn = wdBtn
+
+        stack.addArrangedSubview(ordBtn); stack.addArrangedSubview(wdBtn)
+        return stack
+    }
+
+    private func buildYearMonthGrid() -> UIView {
+        let vStack = UIStackView(); vStack.axis = .vertical; vStack.spacing = 8
+        let monthNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+        repeatMonthBtns = []
+        var row: UIStackView?
+        for (i, name) in monthNames.enumerated() {
+            if i % 4 == 0 { row = UIStackView(); row!.axis = .horizontal; row!.spacing = 8; row!.distribution = .fillEqually; vStack.addArrangedSubview(row!) }
+            let month = i + 1
+            let btn = UIButton(type: .custom)
+            btn.setTitle(name, for: .normal)
+            btn.setTitleColor(darkText, for: .normal); btn.setTitleColor(.white, for: .selected)
+            btn.titleLabel?.font = .systemFont(ofSize: 13)
+            btn.layer.cornerRadius = 8; btn.layer.borderWidth = 1
+            btn.layer.borderColor = UIColor(red:0.8,green:0.8,blue:0.8,alpha:1).cgColor
+            btn.isSelected = customRepeatYearlyMonths.contains(month)
+            if btn.isSelected { btn.backgroundColor = tealColor; btn.layer.borderColor = tealColor.cgColor }
+            btn.tag = month; btn.heightAnchor.constraint(equalToConstant: 40).isActive = true
+            btn.addTarget(self, action: #selector(repeatMonthToggled(_:)), for: .touchUpInside)
+            row?.addArrangedSubview(btn); repeatMonthBtns.append(btn)
+        }
+        return vStack
+    }
+
+    private func updateRepeatSectionVisibility() {
+        repeatWeeklySection?.isHidden = customRepeatFreq != .weekly
+        repeatMonthlySection?.isHidden = customRepeatFreq != .monthly
+        repeatYearlySection?.isHidden = customRepeatFreq != .yearly
+    }
+
+    private func updateMonthlyModeUI() {
+        let isEach = customRepeatMonthlyMode == .each
+        repeatMonthlyEachGrid?.isHidden = !isEach
+        repeatMonthlyOnTheRow?.isHidden = isEach
+
+        // Update "Each" radio appearance
+        if let circle = repeatEachCircle {
+            circle.backgroundColor = isEach ? tealColor : .white
+            circle.layer.borderColor = (isEach ? tealColor : UIColor(red:0.75,green:0.75,blue:0.75,alpha:1)).cgColor
+            circle.subviews.first?.alpha = isEach ? 1 : 0
+        }
+        repeatEachLabel?.textColor = isEach ? tealColor : darkText
+        repeatEachLabel?.font = .systemFont(ofSize: 15, weight: isEach ? .semibold : .regular)
+
+        // Update "On the" radio appearance
+        if let circle = repeatOnTheCircle {
+            circle.backgroundColor = !isEach ? tealColor : .white
+            circle.layer.borderColor = (!isEach ? tealColor : UIColor(red:0.75,green:0.75,blue:0.75,alpha:1)).cgColor
+            circle.subviews.first?.alpha = !isEach ? 1 : 0
+        }
+        repeatOnTheLabel?.textColor = !isEach ? tealColor : darkText
+        repeatOnTheLabel?.font = .systemFont(ofSize: 15, weight: !isEach ? .semibold : .regular)
+
+        // Update ordinal/weekday picker titles
+        let ordinals = ["First","Second","Third","Fourth","Last"]
+        let weekdays = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]
+        repeatOrdinalBtn?.setTitle(ordinals[safe: customRepeatMonthlyOrdinal] ?? "First", for: .normal)
+        repeatWeekdayPickerBtn?.setTitle(weekdays[safe: customRepeatMonthlyWeekday] ?? "Sunday", for: .normal)
+    }
+
+    @objc private func tappedRepeatFrequency() {
+        guard let freqBtn = repeatFreqBtn, let window = repeatOptionsSheet?.window else { return }
+        repeatFreqOverlay?.removeFromSuperview()
+
+        let overlay = UIView(frame: window.bounds)
+        overlay.backgroundColor = .clear
+        overlay.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dismissRepeatFreqOverlay)))
+        window.addSubview(overlay)
+        repeatFreqOverlay = overlay
+
+        let options: [CustomRepeatFreq] = [.daily, .weekly, .monthly, .yearly]
+        let rowH: CGFloat = 48
+        let totalH = rowH * CGFloat(options.count)
+        let anchorFrame = freqBtn.convert(freqBtn.bounds, to: window)
+
+        let popup = UIView()
+        popup.backgroundColor = .white; popup.layer.cornerRadius = 8
+        popup.layer.shadowColor = UIColor.black.cgColor; popup.layer.shadowOpacity = 0.15
+        popup.layer.shadowRadius = 8; popup.layer.shadowOffset = CGSize(width:0,height:4)
+        popup.translatesAutoresizingMaskIntoConstraints = false
+        overlay.addSubview(popup)
+
+        var popupTop = anchorFrame.maxY + 2
+        if popupTop + totalH > window.bounds.height - 24 { popupTop = max(24, anchorFrame.minY - totalH - 2) }
+
+        NSLayoutConstraint.activate([
+            popup.topAnchor.constraint(equalTo: overlay.topAnchor, constant: popupTop),
+            popup.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: anchorFrame.minX),
+            popup.widthAnchor.constraint(equalToConstant: anchorFrame.width),
+            popup.heightAnchor.constraint(equalToConstant: totalH)
+        ])
+
+        let stack = UIStackView(); stack.axis = .vertical; stack.spacing = 0; stack.translatesAutoresizingMaskIntoConstraints = false
+        popup.addSubview(stack)
+        NSLayoutConstraint.activate([stack.topAnchor.constraint(equalTo:popup.topAnchor), stack.bottomAnchor.constraint(equalTo:popup.bottomAnchor), stack.leadingAnchor.constraint(equalTo:popup.leadingAnchor), stack.trailingAnchor.constraint(equalTo:popup.trailingAnchor)])
+
+        for (i, freq) in options.enumerated() {
+            let btn = UIButton(type: .system)
+            btn.setTitle(freq.label, for: .normal); btn.setTitleColor(darkText, for: .normal)
+            btn.titleLabel?.font = .systemFont(ofSize: 14); btn.contentHorizontalAlignment = .left
+            btn.contentEdgeInsets = UIEdgeInsets(top:0,left:16,bottom:0,right:16)
+            btn.tag = i; btn.heightAnchor.constraint(equalToConstant: rowH).isActive = true
+            btn.addTarget(self, action: #selector(repeatFreqSelected(_:)), for: .touchUpInside)
+            stack.addArrangedSubview(btn)
+            if i < options.count - 1 {
+                let sep = UIView(); sep.backgroundColor = UIColor(red:0.9,green:0.9,blue:0.9,alpha:1)
+                sep.heightAnchor.constraint(equalToConstant: 0.5).isActive = true; stack.addArrangedSubview(sep)
+            }
+        }
+    }
+
+    @objc private func repeatFreqSelected(_ sender: UIButton) {
+        let options: [CustomRepeatFreq] = [.daily, .weekly, .monthly, .yearly]
+        guard sender.tag < options.count else { dismissRepeatFreqOverlay(); return }
+        customRepeatFreq = options[sender.tag]
+        repeatFreqBtn?.setTitle(customRepeatFreq.label, for: .normal)
+        repeatEveryUnitLbl?.text = customRepeatFreq.unit
+        updateRepeatSectionVisibility()
+        dismissRepeatFreqOverlay()
+    }
+
+    @objc private func dismissRepeatFreqOverlay() {
+        repeatFreqOverlay?.removeFromSuperview()
+        repeatFreqOverlay = nil
+    }
+
+    @objc private func repeatDayToggled(_ sender: UIButton) {
+        sender.isSelected.toggle()
+        sender.backgroundColor = sender.isSelected ? tealColor : .white
+        sender.layer.borderColor = sender.isSelected ? tealColor.cgColor : UIColor(red:0.8,green:0.8,blue:0.8,alpha:1).cgColor
+        if sender.isSelected { customRepeatWeeklyDays.insert(sender.tag) } else { customRepeatWeeklyDays.remove(sender.tag) }
+    }
+
+    @objc private func repeatMonthlyModeEach() {
+        customRepeatMonthlyMode = .each; updateMonthlyModeUI()
+    }
+
+    @objc private func repeatMonthlyModeOnThe() {
+        customRepeatMonthlyMode = .onThe; updateMonthlyModeUI()
+    }
+
+    @objc private func repeatMonthDayToggled(_ sender: UIButton) {
+        sender.isSelected.toggle()
+        sender.backgroundColor = sender.isSelected ? tealColor : .white
+        sender.layer.borderColor = sender.isSelected ? tealColor.cgColor : UIColor(red:0.8,green:0.8,blue:0.8,alpha:1).cgColor
+        if sender.isSelected { customRepeatMonthlyDays.insert(sender.tag) } else { customRepeatMonthlyDays.remove(sender.tag) }
+        customRepeatMonthlyMode = .each; updateMonthlyModeUI()
+    }
+
+    @objc private func repeatMonthToggled(_ sender: UIButton) {
+        sender.isSelected.toggle()
+        sender.backgroundColor = sender.isSelected ? tealColor : .white
+        sender.layer.borderColor = sender.isSelected ? tealColor.cgColor : UIColor(red:0.8,green:0.8,blue:0.8,alpha:1).cgColor
+        if sender.isSelected { customRepeatYearlyMonths.insert(sender.tag) } else { customRepeatYearlyMonths.remove(sender.tag) }
+    }
+
+    @objc private func tappedRepeatOrdinal() {
+        guard let btn = repeatOrdinalBtn, let window = repeatOptionsSheet?.window else { return }
+        let options = ["First","Second","Third","Fourth","Last"]
+        showRepeatSmallPopup(anchor: btn, options: options, window: window) { [weak self] idx in
+            guard let self else { return }
+            self.customRepeatMonthlyOrdinal = idx
+            self.customRepeatMonthlyMode = .onThe
+            self.repeatOrdinalBtn?.setTitle(options[safe: idx] ?? "First", for: .normal)
+            self.updateMonthlyModeUI()
+        }
+    }
+
+    @objc private func tappedRepeatWeekdayPicker() {
+        guard let btn = repeatWeekdayPickerBtn, let window = repeatOptionsSheet?.window else { return }
+        let options = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]
+        showRepeatSmallPopup(anchor: btn, options: options, window: window) { [weak self] idx in
+            guard let self else { return }
+            self.customRepeatMonthlyWeekday = idx
+            self.customRepeatMonthlyMode = .onThe
+            self.repeatWeekdayPickerBtn?.setTitle(options[safe: idx] ?? "Sunday", for: .normal)
+            self.updateMonthlyModeUI()
+        }
+    }
+
+    private func showRepeatSmallPopup(anchor: UIButton, options: [String], window: UIWindow, onSelect: @escaping (Int) -> Void) {
+        repeatOrdinalOverlay?.removeFromSuperview()
+        repeatSmallPopupCallback = onSelect
+
+        let overlay = UIView(frame: window.bounds)
+        overlay.backgroundColor = .clear
+        overlay.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dismissRepeatSmallPopup)))
+        window.addSubview(overlay)
+        repeatOrdinalOverlay = overlay
+
+        let rowH: CGFloat = 44
+        let totalH = rowH * CGFloat(options.count)
+        let anchorFrame = anchor.convert(anchor.bounds, to: window)
+        var top = anchorFrame.maxY + 2
+        if top + totalH > window.bounds.height - 24 { top = max(24, anchorFrame.minY - totalH - 2) }
+
+        // Compute minimum width to fit the longest option text
+        let font = UIFont.systemFont(ofSize: 14)
+        let longestW = options.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        let popupW = max(anchorFrame.width, longestW + 28) // 28 = 14pt padding each side
+        // Keep popup inside window horizontally
+        let popupX = min(anchorFrame.minX, window.bounds.width - popupW - 8)
+
+        let popup = UIView()
+        popup.backgroundColor = .white; popup.layer.cornerRadius = 8
+        popup.layer.shadowColor = UIColor.black.cgColor; popup.layer.shadowOpacity = 0.15
+        popup.layer.shadowRadius = 8; popup.layer.shadowOffset = CGSize(width:0,height:4)
+        popup.translatesAutoresizingMaskIntoConstraints = false
+        overlay.addSubview(popup)
+        NSLayoutConstraint.activate([
+            popup.topAnchor.constraint(equalTo:overlay.topAnchor,constant:top),
+            popup.leadingAnchor.constraint(equalTo:overlay.leadingAnchor,constant:popupX),
+            popup.widthAnchor.constraint(equalToConstant:popupW),
+            popup.heightAnchor.constraint(equalToConstant:totalH)
+        ])
+
+        let stack = UIStackView(); stack.axis = .vertical; stack.spacing = 0; stack.translatesAutoresizingMaskIntoConstraints = false
+        popup.addSubview(stack)
+        NSLayoutConstraint.activate([stack.topAnchor.constraint(equalTo:popup.topAnchor), stack.bottomAnchor.constraint(equalTo:popup.bottomAnchor), stack.leadingAnchor.constraint(equalTo:popup.leadingAnchor), stack.trailingAnchor.constraint(equalTo:popup.trailingAnchor)])
+
+        for (i, opt) in options.enumerated() {
+            let btn = UIButton(type: .system)
+            btn.setTitle(opt, for: .normal); btn.setTitleColor(darkText, for: .normal)
+            btn.titleLabel?.font = .systemFont(ofSize: 14); btn.contentHorizontalAlignment = .left
+            btn.contentEdgeInsets = UIEdgeInsets(top:0,left:14,bottom:0,right:14)
+            btn.tag = i; btn.heightAnchor.constraint(equalToConstant:rowH).isActive = true
+            btn.addTarget(self, action: #selector(repeatSmallPopupItemTapped(_:)), for: .touchUpInside)
+            stack.addArrangedSubview(btn)
+            if i < options.count - 1 {
+                let sep = UIView(); sep.backgroundColor = UIColor(red:0.9,green:0.9,blue:0.9,alpha:1)
+                sep.heightAnchor.constraint(equalToConstant:0.5).isActive = true; stack.addArrangedSubview(sep)
+            }
+        }
+    }
+
+    @objc private func repeatSmallPopupItemTapped(_ sender: UIButton) {
+        let idx = sender.tag
+        dismissRepeatSmallPopup()
+        repeatSmallPopupCallback?(idx)
+        repeatSmallPopupCallback = nil
+    }
+
+    @objc private func dismissRepeatSmallPopup() {
+        repeatOrdinalOverlay?.removeFromSuperview()
+        repeatOrdinalOverlay = nil
+    }
+
+    @objc private func confirmRepeatOptions() {
+        let interval = max(1, Int(repeatEveryField?.text ?? "1") ?? 1)
+        let rule = CustomRepeatRule(
+            frequency: customRepeatFreq, interval: interval,
+            weeklyDays: customRepeatWeeklyDays,
+            monthlyMode: customRepeatMonthlyMode, monthlyDays: customRepeatMonthlyDays,
+            monthlyOrdinal: customRepeatMonthlyOrdinal, monthlyWeekday: customRepeatMonthlyWeekday,
+            yearlyMonths: customRepeatYearlyMonths
+        )
+        selectedCustomRepeat = rule
+        selectedRepeatId = "custom"
+
+        let unit = customRepeatFreq.unit.lowercased()
+        var label = interval == 1 ? "Every \(unit)" : "Every \(interval) \(unit)s"
+        switch customRepeatFreq {
+        case .weekly where !customRepeatWeeklyDays.isEmpty:
+            let dn = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
+            label += " on " + customRepeatWeeklyDays.sorted().compactMap { dn[safe: $0] }.joined(separator: ", ")
+        case .monthly:
+            if customRepeatMonthlyMode == .onThe {
+                let ord = ["First","Second","Third","Fourth","Last"][safe: customRepeatMonthlyOrdinal] ?? "First"
+                let wd = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][safe: customRepeatMonthlyWeekday] ?? "Sunday"
+                label += " on the \(ord) \(wd)"
+            } else if !customRepeatMonthlyDays.isEmpty {
+                label += " on day " + customRepeatMonthlyDays.sorted().map { "\($0)" }.joined(separator: ", ")
+            }
+        case .yearly where !customRepeatYearlyMonths.isEmpty:
+            let mn = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+            label += " in " + customRepeatYearlyMonths.sorted().compactMap { mn[safe: $0 - 1] }.joined(separator: ", ")
+        default: break
+        }
+        selectedRepeat = label
+        btnRepeat.setTitle(label, for: .normal)
+        dismissRepeatOptionsSheet()
+    }
+
+    @objc private func dismissRepeatOptionsSheet() {
+        repeatOrdinalOverlay?.removeFromSuperview(); repeatOrdinalOverlay = nil
+        repeatFreqOverlay?.removeFromSuperview(); repeatFreqOverlay = nil
+        if let window = view.window {
+            window.subviews.filter { $0.tag == 9801 || $0.tag == 9802 }.forEach { $0.removeFromSuperview() }
+        } else {
+            repeatOptionsSheet?.superview?.subviews.filter { $0.tag == 9801 || $0.tag == 9802 }.forEach { $0.removeFromSuperview() }
+        }
+        repeatOptionsSheet = nil
+        repeatOptionsSheetBottomConstraint = nil
     }
 
     @objc private func tappedAlert() { showAlertPicker(isSecond: false) }
     @objc private func tappedSecondAlert() { showAlertPicker(isSecond: true) }
 
     private func showAlertPicker(isSecond: Bool) {
-        let alert = UIAlertController(title: isSecond ? "Second Alert" : "Alert", message: nil, preferredStyle: .actionSheet)
-        if !alertOptions.isEmpty {
-            for item in alertOptions {
-                alert.addAction(UIAlertAction(title: item.name ?? "", style: .default) { [weak self] _ in
-                    if isSecond {
-                        self?.selectedSecondAlert = item.name ?? ""
-                        self?.selectedSecondAlertId = item.id ?? ""
-                        self?.btnSecondAlert.setTitle(item.name, for: .normal)
-                    } else {
-                        self?.selectedAlert = item.name ?? ""
-                        self?.selectedAlertId = item.id ?? ""
-                        self?.btnAlert.setTitle(item.name, for: .normal)
-                    }
-                })
-            }
-        } else {
-            let fallback = [("None", "none"), ("5 min before", "5"), ("10 min before", "10"),
-                            ("30 min before", "30"), ("1 hour before", "60"), ("1 day before", "1440")]
-            for (name, id) in fallback {
-                alert.addAction(UIAlertAction(title: name, style: .default) { [weak self] _ in
-                    if isSecond {
-                        self?.selectedSecondAlert = name
-                        self?.selectedSecondAlertId = id
-                        self?.btnSecondAlert.setTitle(name, for: .normal)
-                    } else {
-                        self?.selectedAlert = name
-                        self?.selectedAlertId = id
-                        self?.btnAlert.setTitle(name, for: .normal)
-                    }
-                })
+        if alertPickerOverlay != nil {
+            if alertPickerIsSecond == isSecond { dismissAlertPopup(); return }
+            dismissAlertPopup()
+        }
+        alertPickerIsSecond = isSecond
+
+        // Android structure: None (top) + API presets filtered of "Custom" + Custom (bottom)
+        let presets: [(name: String, id: String)] = alertOptions.isEmpty
+            ? [("5 minutes before","5"),("15 minutes before","15"),
+               ("30 minutes before","30"),("1 hour before","60"),("2 hours before","120"),
+               ("1 day before","1440"),("2 days before","2880"),
+               ("1 week before","10080"),("1 month before","43200")]
+            : alertOptions.compactMap { item in
+                guard let name = item.name, let id = item.id,
+                      !name.lowercased().contains("custom") else { return nil }
+                return (name, id)
+              }
+        let items: [(name: String, id: String)] = [("None", "none")] + presets + [("Custom", "custom")]
+
+        guard let window = view.window else { return }
+        let anchor = isSecond ? (btnSecondAlert.superview ?? btnSecondAlert) : (btnAlert.superview ?? btnAlert)
+        let anchorFrame = anchor.convert(anchor.bounds, to: window)
+
+        let overlay = UIView(frame: window.bounds)
+        overlay.backgroundColor = .clear
+        overlay.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dismissAlertPopup)))
+        window.addSubview(overlay)
+        alertPickerOverlay = overlay
+
+        let rowHeight: CGFloat = 44
+        let totalHeight = rowHeight * CGFloat(items.count)
+        let maxHeight: CGFloat = 320
+        let popupHeight = min(totalHeight, maxHeight)
+        let popupWidth = anchorFrame.width > 0 ? anchorFrame.width : 160
+
+        var popupTop = anchorFrame.maxY + 2
+        if popupTop + popupHeight > window.bounds.height - 24 {
+            popupTop = max(24, anchorFrame.minY - popupHeight - 2)
+        }
+
+        let popup = UIView()
+        popup.backgroundColor = .white
+        popup.layer.cornerRadius = 8
+        popup.layer.shadowColor = UIColor.black.cgColor
+        popup.layer.shadowOpacity = 0.15
+        popup.layer.shadowRadius = 8
+        popup.layer.shadowOffset = CGSize(width: 0, height: 4)
+        popup.clipsToBounds = false
+        popup.translatesAutoresizingMaskIntoConstraints = false
+        overlay.addSubview(popup)
+
+        NSLayoutConstraint.activate([
+            popup.topAnchor.constraint(equalTo: overlay.topAnchor, constant: popupTop),
+            popup.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: anchorFrame.minX),
+            popup.widthAnchor.constraint(equalToConstant: popupWidth),
+            popup.heightAnchor.constraint(equalToConstant: popupHeight)
+        ])
+
+        let scrollView = UIScrollView()
+        scrollView.showsVerticalScrollIndicator = true
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.clipsToBounds = true
+        scrollView.layer.cornerRadius = 8
+        popup.addSubview(scrollView)
+        NSLayoutConstraint.activate([
+            scrollView.topAnchor.constraint(equalTo: popup.topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: popup.bottomAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: popup.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: popup.trailingAnchor)
+        ])
+
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 0
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: scrollView.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: scrollView.bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: scrollView.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor),
+            stack.widthAnchor.constraint(equalTo: scrollView.widthAnchor)
+        ])
+
+        for (index, item) in items.enumerated() {
+            let btn = UIButton(type: .system)
+            btn.setTitle(item.name, for: .normal)
+            btn.setTitleColor(darkText, for: .normal)
+            btn.titleLabel?.font = UIFont.systemFont(ofSize: 14)
+            btn.contentHorizontalAlignment = .left
+            btn.contentEdgeInsets = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
+            btn.tag = index
+            btn.heightAnchor.constraint(equalToConstant: rowHeight).isActive = true
+            btn.addTarget(self, action: #selector(alertRowTapped(_:)), for: .touchUpInside)
+            stack.addArrangedSubview(btn)
+            if index < items.count - 1 {
+                let sep = UIView()
+                sep.backgroundColor = UIColor(red: 0.9, green: 0.9, blue: 0.9, alpha: 1)
+                sep.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
+                stack.addArrangedSubview(sep)
             }
         }
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        present(alert, animated: true)
+
+        popup.accessibilityIdentifier = items.map { "\($0.name)|\($0.id)" }.joined(separator: ",")
+    }
+
+    @objc private func alertRowTapped(_ sender: UIButton) {
+        guard let popup = sender.superview?.superview?.superview,
+              let encoded = popup.accessibilityIdentifier else { dismissAlertPopup(); return }
+        let items = encoded.split(separator: ",").map { pair -> (String, String) in
+            let parts = pair.split(separator: "|", maxSplits: 1)
+            return (String(parts[0]), parts.count > 1 ? String(parts[1]) : "")
+        }
+        guard sender.tag < items.count else { dismissAlertPopup(); return }
+        let chosen = items[sender.tag]
+        dismissAlertPopup()
+
+        if chosen.1 == "custom" {
+            showCustomAlertInput(isSecond: alertPickerIsSecond)
+            return
+        }
+
+        if chosen.1 == "none" {
+            if alertPickerIsSecond {
+                selectedSecondAlert = ""
+                selectedSecondAlertId = ""
+                btnSecondAlert.setTitle("None", for: .normal)
+            } else {
+                selectedAlert = ""
+                selectedAlertId = ""
+                btnAlert.setTitle("None", for: .normal)
+            }
+            return
+        }
+
+        if alertPickerIsSecond {
+            selectedSecondAlert = chosen.0
+            selectedSecondAlertId = chosen.1
+            btnSecondAlert.setTitle(chosen.0, for: .normal)
+        } else {
+            selectedAlert = chosen.0
+            selectedAlertId = chosen.1
+            btnAlert.setTitle(chosen.0, for: .normal)
+        }
+    }
+
+    // MARK: - Custom Alert Bottom Sheet
+
+    private let customAlertUnits: [(label: String, multiplier: Int)] = [
+        ("minute before", 1),
+        ("hour before", 60),
+        ("day before", 1440),
+        ("week before", 10080),
+        ("month before", 43200),
+        ("year before", 525600)
+    ]
+    private var customAlertSelectedUnit = 1  // index into customAlertUnits
+    private var customAlertIsSecond = false
+    private weak var customAlertSheet: UIView?
+    private weak var customAlertTextField: UITextField?
+    private weak var customAlertUnitBtn: UIButton?
+    private weak var customAlertUnitOverlay: UIView?
+    private var customAlertSheetBottomConstraint: NSLayoutConstraint?
+
+    private func showCustomAlertInput(isSecond: Bool) {
+        customAlertIsSecond = isSecond
+        customAlertSelectedUnit = 1  // default "hour before"
+
+        guard let window = view.window else { return }
+
+        // Dim overlay
+        let dimOverlay = UIView(frame: window.bounds)
+        dimOverlay.backgroundColor = UIColor.black.withAlphaComponent(0.4)
+        dimOverlay.translatesAutoresizingMaskIntoConstraints = false
+        window.addSubview(dimOverlay)
+        NSLayoutConstraint.activate([
+            dimOverlay.topAnchor.constraint(equalTo: window.topAnchor),
+            dimOverlay.bottomAnchor.constraint(equalTo: window.bottomAnchor),
+            dimOverlay.leadingAnchor.constraint(equalTo: window.leadingAnchor),
+            dimOverlay.trailingAnchor.constraint(equalTo: window.trailingAnchor)
+        ])
+
+        // Bottom sheet container
+        let sheet = UIView()
+        sheet.backgroundColor = .white
+        sheet.layer.cornerRadius = 20
+        sheet.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        sheet.translatesAutoresizingMaskIntoConstraints = false
+        window.addSubview(sheet)
+        let sheetBottom = sheet.bottomAnchor.constraint(equalTo: window.bottomAnchor)
+        customAlertSheetBottomConstraint = sheetBottom
+        NSLayoutConstraint.activate([
+            sheet.leadingAnchor.constraint(equalTo: window.leadingAnchor),
+            sheet.trailingAnchor.constraint(equalTo: window.trailingAnchor),
+            sheetBottom
+        ])
+        customAlertSheet = sheet
+
+        NotificationCenter.default.addObserver(self, selector: #selector(customAlertKeyboardWillShow(_:)),
+                                               name: UIResponder.keyboardWillShowNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(customAlertKeyboardWillHide(_:)),
+                                               name: UIResponder.keyboardWillHideNotification, object: nil)
+
+        // Header
+        let header = UIView()
+        header.backgroundColor = tealColor
+        header.layer.cornerRadius = 20
+        header.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        header.translatesAutoresizingMaskIntoConstraints = false
+        sheet.addSubview(header)
+
+        let titleLbl = UILabel()
+        titleLbl.text = "Custom Alert"
+        titleLbl.font = UIFont.boldSystemFont(ofSize: 17)
+        titleLbl.textColor = .white
+        titleLbl.translatesAutoresizingMaskIntoConstraints = false
+        header.addSubview(titleLbl)
+
+        let closeBtn = UIButton(type: .system)
+        closeBtn.setImage(UIImage(systemName: "xmark"), for: .normal)
+        closeBtn.tintColor = .white
+        closeBtn.translatesAutoresizingMaskIntoConstraints = false
+        closeBtn.addTarget(self, action: #selector(dismissCustomAlertSheet), for: .touchUpInside)
+        header.addSubview(closeBtn)
+
+        NSLayoutConstraint.activate([
+            header.topAnchor.constraint(equalTo: sheet.topAnchor),
+            header.leadingAnchor.constraint(equalTo: sheet.leadingAnchor),
+            header.trailingAnchor.constraint(equalTo: sheet.trailingAnchor),
+            header.heightAnchor.constraint(equalToConstant: 56),
+            titleLbl.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 20),
+            titleLbl.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            closeBtn.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -16),
+            closeBtn.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            closeBtn.widthAnchor.constraint(equalToConstant: 32),
+            closeBtn.heightAnchor.constraint(equalToConstant: 32)
+        ])
+
+        // Number input field
+        let numField = UITextField()
+        numField.text = "1"
+        numField.keyboardType = .numberPad
+        numField.font = UIFont.systemFont(ofSize: 16)
+        numField.textAlignment = .center
+        numField.borderStyle = .none
+        numField.layer.borderWidth = 1
+        numField.layer.borderColor = UIColor(red: 0.859, green: 0.859, blue: 0.859, alpha: 1).cgColor
+        numField.layer.cornerRadius = 6
+        numField.translatesAutoresizingMaskIntoConstraints = false
+        sheet.addSubview(numField)
+        customAlertTextField = numField
+
+        // Unit dropdown button
+        let unitBtn = UIButton(type: .system)
+        unitBtn.setTitle(customAlertUnits[customAlertSelectedUnit].label, for: .normal)
+        unitBtn.setTitleColor(darkText, for: .normal)
+        unitBtn.titleLabel?.font = UIFont.systemFont(ofSize: 15)
+        unitBtn.contentHorizontalAlignment = .left
+        unitBtn.contentEdgeInsets = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 36)
+        unitBtn.layer.borderWidth = 1
+        unitBtn.layer.borderColor = UIColor(red: 0.859, green: 0.859, blue: 0.859, alpha: 1).cgColor
+        unitBtn.layer.cornerRadius = 6
+        unitBtn.translatesAutoresizingMaskIntoConstraints = false
+        unitBtn.addTarget(self, action: #selector(tappedCustomAlertUnit), for: .touchUpInside)
+        sheet.addSubview(unitBtn)
+        customAlertUnitBtn = unitBtn
+
+        let chevron = UIImageView(image: UIImage(named: "ic_down_arrow")?.withRenderingMode(.alwaysTemplate))
+        chevron.tintColor = grayText
+        chevron.contentMode = .scaleAspectFit
+        chevron.translatesAutoresizingMaskIntoConstraints = false
+        chevron.isUserInteractionEnabled = false
+        unitBtn.addSubview(chevron)
+        NSLayoutConstraint.activate([
+            chevron.trailingAnchor.constraint(equalTo: unitBtn.trailingAnchor, constant: -12),
+            chevron.centerYAnchor.constraint(equalTo: unitBtn.centerYAnchor),
+            chevron.widthAnchor.constraint(equalToConstant: 14),
+            chevron.heightAnchor.constraint(equalToConstant: 14)
+        ])
+
+        // Cancel / OK buttons
+        let cancelBtn = UIButton(type: .system)
+        cancelBtn.setTitle("Cancel", for: .normal)
+        cancelBtn.setTitleColor(.white, for: .normal)
+        cancelBtn.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .medium)
+        cancelBtn.backgroundColor = UIColor(red: 0.42, green: 0.42, blue: 0.42, alpha: 1)
+        cancelBtn.layer.cornerRadius = 22
+        cancelBtn.translatesAutoresizingMaskIntoConstraints = false
+        cancelBtn.addTarget(self, action: #selector(dismissCustomAlertSheet), for: .touchUpInside)
+        sheet.addSubview(cancelBtn)
+
+        let okBtn = UIButton(type: .system)
+        okBtn.setTitle("OK", for: .normal)
+        okBtn.setTitleColor(.white, for: .normal)
+        okBtn.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
+        okBtn.backgroundColor = tealColor
+        okBtn.layer.cornerRadius = 22
+        okBtn.translatesAutoresizingMaskIntoConstraints = false
+        okBtn.addTarget(self, action: #selector(confirmCustomAlert), for: .touchUpInside)
+        sheet.addSubview(okBtn)
+
+        let safeBottom = window.safeAreaInsets.bottom
+        NSLayoutConstraint.activate([
+            numField.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 24),
+            numField.leadingAnchor.constraint(equalTo: sheet.leadingAnchor, constant: 16),
+            numField.widthAnchor.constraint(equalToConstant: 80),
+            numField.heightAnchor.constraint(equalToConstant: 48),
+
+            unitBtn.topAnchor.constraint(equalTo: numField.topAnchor),
+            unitBtn.leadingAnchor.constraint(equalTo: numField.trailingAnchor, constant: 12),
+            unitBtn.trailingAnchor.constraint(equalTo: sheet.trailingAnchor, constant: -16),
+            unitBtn.heightAnchor.constraint(equalToConstant: 48),
+
+        ])
+
+        let btnStack = UIStackView(arrangedSubviews: [cancelBtn, okBtn])
+        btnStack.axis = .horizontal
+        btnStack.spacing = 16
+        btnStack.distribution = .fillEqually
+        btnStack.translatesAutoresizingMaskIntoConstraints = false
+        sheet.addSubview(btnStack)
+        NSLayoutConstraint.activate([
+            btnStack.topAnchor.constraint(equalTo: numField.bottomAnchor, constant: 24),
+            btnStack.leadingAnchor.constraint(equalTo: sheet.leadingAnchor, constant: 24),
+            btnStack.trailingAnchor.constraint(equalTo: sheet.trailingAnchor, constant: -24),
+            btnStack.heightAnchor.constraint(equalToConstant: 44),
+            btnStack.bottomAnchor.constraint(equalTo: sheet.bottomAnchor, constant: -(safeBottom + 20))
+        ])
+
+        // Store dim overlay ref in sheet tag for removal
+        dimOverlay.tag = 9901
+        sheet.tag = 9902
+
+        // Animate up
+        sheet.transform = CGAffineTransform(translationX: 0, y: 300)
+        UIView.animate(withDuration: 0.3, delay: 0, options: .curveEaseOut) {
+            sheet.transform = .identity
+        }
+
+        numField.becomeFirstResponder()
+    }
+
+    @objc private func tappedCustomAlertUnit() {
+        guard let unitBtn = customAlertUnitBtn, let window = view.window else { return }
+
+        // Dismiss any existing unit overlay
+        customAlertUnitOverlay?.removeFromSuperview()
+
+        let overlay = UIView(frame: window.bounds)
+        overlay.backgroundColor = .clear
+        overlay.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dismissUnitOverlay)))
+        window.addSubview(overlay)
+        customAlertUnitOverlay = overlay
+
+        let rowH: CGFloat = 48
+        let totalH = rowH * CGFloat(customAlertUnits.count)
+        let anchorFrame = unitBtn.convert(unitBtn.bounds, to: window)
+
+        let popup = UIView()
+        popup.backgroundColor = .white
+        popup.layer.cornerRadius = 8
+        popup.layer.shadowColor = UIColor.black.cgColor
+        popup.layer.shadowOpacity = 0.15
+        popup.layer.shadowRadius = 8
+        popup.layer.shadowOffset = CGSize(width: 0, height: 4)
+        popup.translatesAutoresizingMaskIntoConstraints = false
+        overlay.addSubview(popup)
+
+        var popupTop = anchorFrame.minY - totalH - 4
+        if popupTop < 24 { popupTop = anchorFrame.maxY + 4 }
+
+        NSLayoutConstraint.activate([
+            popup.topAnchor.constraint(equalTo: overlay.topAnchor, constant: popupTop),
+            popup.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: anchorFrame.minX),
+            popup.widthAnchor.constraint(equalToConstant: anchorFrame.width),
+            popup.heightAnchor.constraint(equalToConstant: totalH)
+        ])
+
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 0
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        popup.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: popup.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: popup.bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: popup.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: popup.trailingAnchor)
+        ])
+
+        for (i, unit) in customAlertUnits.enumerated() {
+            let btn = UIButton(type: .system)
+            btn.setTitle(unit.label, for: .normal)
+            btn.setTitleColor(darkText, for: .normal)
+            btn.titleLabel?.font = UIFont.systemFont(ofSize: 14)
+            btn.contentHorizontalAlignment = .left
+            btn.contentEdgeInsets = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
+            btn.tag = i
+            btn.heightAnchor.constraint(equalToConstant: rowH).isActive = true
+            btn.addTarget(self, action: #selector(customAlertUnitSelected(_:)), for: .touchUpInside)
+            stack.addArrangedSubview(btn)
+            if i < customAlertUnits.count - 1 {
+                let sep = UIView()
+                sep.backgroundColor = UIColor(red: 0.9, green: 0.9, blue: 0.9, alpha: 1)
+                sep.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
+                stack.addArrangedSubview(sep)
+            }
+        }
+    }
+
+    @objc private func customAlertUnitSelected(_ sender: UIButton) {
+        customAlertSelectedUnit = sender.tag
+        customAlertUnitBtn?.setTitle(customAlertUnits[sender.tag].label, for: .normal)
+        dismissUnitOverlay()
+    }
+
+    @objc private func dismissUnitOverlay() {
+        customAlertUnitOverlay?.removeFromSuperview()
+        customAlertUnitOverlay = nil
+    }
+
+    @objc private func confirmCustomAlert() {
+        customAlertTextField?.resignFirstResponder()
+        let numText = customAlertTextField?.text ?? "1"
+        let value = Int(numText) ?? 1
+        let unit = customAlertUnits[customAlertSelectedUnit]
+        let totalMinutes = value * unit.multiplier
+        let label = "\(value) \(unit.label)"
+        if customAlertIsSecond {
+            selectedSecondAlert = label
+            selectedSecondAlertId = String(totalMinutes)
+            btnSecondAlert.setTitle(label, for: .normal)
+        } else {
+            selectedAlert = label
+            selectedAlertId = String(totalMinutes)
+            btnAlert.setTitle(label, for: .normal)
+        }
+        dismissCustomAlertSheet()
+    }
+
+    @objc private func customAlertKeyboardWillShow(_ notification: Notification) {
+        guard let info = notification.userInfo,
+              let kbFrame = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+              let duration = info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double,
+              let curveRaw = info[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int,
+              let window = customAlertSheet?.window else { return }
+        let kbHeight = kbFrame.height
+        let safeBottom = window.safeAreaInsets.bottom
+        let offset = -(kbHeight - safeBottom)
+        let curve = UIView.AnimationOptions(rawValue: UInt(curveRaw << 16))
+        UIView.animate(withDuration: duration, delay: 0, options: curve) {
+            self.customAlertSheetBottomConstraint?.constant = offset
+            window.layoutIfNeeded()
+        }
+    }
+
+    @objc private func customAlertKeyboardWillHide(_ notification: Notification) {
+        guard let info = notification.userInfo,
+              let duration = info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double,
+              let curveRaw = info[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int,
+              let window = customAlertSheet?.window else { return }
+        let curve = UIView.AnimationOptions(rawValue: UInt(curveRaw << 16))
+        UIView.animate(withDuration: duration, delay: 0, options: curve) {
+            self.customAlertSheetBottomConstraint?.constant = 0
+            window.layoutIfNeeded()
+        }
+    }
+
+    @objc private func dismissCustomAlertSheet() {
+        NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardWillShowNotification, object: nil)
+        NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardWillHideNotification, object: nil)
+        customAlertTextField?.resignFirstResponder()
+        dismissUnitOverlay()
+        if let window = view.window {
+            window.subviews.filter { $0.tag == 9901 || $0.tag == 9902 }.forEach { $0.removeFromSuperview() }
+        } else {
+            customAlertSheet?.superview?.subviews.filter { $0.tag == 9901 || $0.tag == 9902 }.forEach { $0.removeFromSuperview() }
+        }
+        customAlertSheet = nil
+    }
+
+    @objc private func dismissAlertPopup() {
+        alertPickerOverlay?.removeFromSuperview()
+        alertPickerOverlay = nil
     }
 
     @objc private func tappedAddEmail() {
-        guard let email = txtExternalEmail.text, !email.isEmpty, email.contains("@") else {
+        let emailInput = txtExternalEmail.text?.trimmingCharacters(in: .whitespaces) ?? ""
+        guard !emailInput.isEmpty else { return }
+        let emailRegex = #"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$"#
+        guard emailInput.range(of: emailRegex, options: .regularExpression) != nil else {
             showToast("Enter a valid email address")
+            txtExternalEmail.becomeFirstResponder()
             return
         }
+        let email = emailInput
         guard !externalEmails.contains(email) else { return }
         externalEmails.append(email)
         txtExternalEmail.text = ""
@@ -2546,7 +4169,7 @@ class CreateEventVC: UIViewController {
         let picker = UIDatePicker()
         picker.datePickerMode = .time
         if #available(iOS 13.4, *) { picker.preferredDatePickerStyle = .wheels }
-        picker.date = (target == .startTime ? startDate : endDate) ?? Date()
+        picker.date = (target == .startTime ? startTime : endTime) ?? Date()
 
         let alert = UIAlertController(
             title: target == .startTime ? "Start Time" : "End Time",
@@ -2565,11 +4188,11 @@ class CreateEventVC: UIViewController {
             let fmt = DateFormatter()
             fmt.dateFormat = "h:mm a"
             if target == .startTime {
+                self.startTime = picker.date
                 self.btnStartTime.setTitle(fmt.string(from: picker.date), for: .normal)
-                if self.startDate == nil { self.startDate = picker.date }
             } else {
+                self.endTime = picker.date
                 self.btnEndTime.setTitle(fmt.string(from: picker.date), for: .normal)
-                if self.endDate == nil { self.endDate = picker.date }
             }
         })
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
@@ -2817,5 +4440,18 @@ extension CreateEventVC: UITableViewDelegate, UITableViewDataSource {
         if let placeId = prediction.placeId {
             viewModel.getPlaceDetails(placeId: placeId)
         }
+    }
+}
+
+private extension UIImage {
+    func resized(to size: CGSize) -> UIImage {
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.image { _ in self.draw(in: CGRect(origin: .zero, size: size)) }
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
     }
 }

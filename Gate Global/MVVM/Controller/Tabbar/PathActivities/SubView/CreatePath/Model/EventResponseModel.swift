@@ -289,8 +289,24 @@ struct ColorTagsResponse: Codable {
 }
 
 struct ColorTag: Codable {
+    let id: Int?
     let key: String?
-    let hex: String?
+    let label: String?
+    let hex: String?       // mapped from hex_code
+    let emoji: String?
+
+    init(id: Int? = nil, key: String? = nil, label: String? = nil, hex: String? = nil, emoji: String? = nil) {
+        self.id = id
+        self.key = key
+        self.label = label
+        self.hex = hex
+        self.emoji = emoji
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, key, label, emoji
+        case hex = "hex_code"
+    }
 }
 
 // MARK: - Event Types (GET /v1/events/types)

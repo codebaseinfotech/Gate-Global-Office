@@ -165,15 +165,18 @@ class CreateEventVM {
     func fetchColorTags() {
         APIClient.sharedInstance.request(
             method: .get,
-            url: .colorTags,
+            url: .getGeneral,
             parameters: [:],
-            needUserToken: true,
-            responseType: ColorTagsResponse.self,
+            needUserToken: false,
+            responseType: MasterDataResponse.self,
             parameterEncoding: .url
         ) { [weak self] response, _, _ in
             guard let self = self else { return }
-            if let response = response, response.success {
-                self.onColorTags?(response.data ?? [])
+            if let response = response, response.success == true {
+                let tags = response.data?.colorTags?.map { master in
+                    ColorTag(id: master.id, key: master.key, label: master.label, hex: master.hexCode, emoji: master.emoji)
+                } ?? []
+                self.onColorTags?(tags)
             }
         }
     }

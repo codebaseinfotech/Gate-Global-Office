@@ -29,10 +29,10 @@ class PathsTblViewCell: UITableViewCell {
 
     func configure(with path: PathModel) {
         lblPathName.text = path.name
-        lblCompanyName.text = path.pathType.capitalized
+        lblCompanyName.text = "Company Name: \(path.pathType.capitalized)"
         lblName.text = path.creator.name
         lblEmail.text = path.creator.email
-        lblNumber.text = "\(path.membersCount) member\(path.membersCount == 1 ? "" : "s")"
+        lblNumber.text = "\(path.membersCount) Member\(path.membersCount == 1 ? "" : "s")"
         lblAddress.text = path.description ?? ""
         lblBillboardUserName.text = path.creator.name
     }
