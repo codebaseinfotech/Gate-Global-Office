@@ -129,6 +129,7 @@ class APIClient: NSObject {
     
     func uploadMultipart(
         urlString: APIEndPoint,
+        pathComponent: String = "",
         method: String = "POST",
         needUserToken: Bool = true,
         parameters: [String: String],
@@ -136,7 +137,7 @@ class APIClient: NSObject {
         completion: @escaping (Result<Data, Error>) -> Void
     ) {
 
-        let absoluteUrl = BASE_URL + urlString.rawValue
+        let absoluteUrl = BASE_URL + urlString.rawValue + pathComponent
 
         // DO NOT ADD Content-Type HERE - it will be set with boundary
         var headers: [String: String] = [

@@ -64,6 +64,7 @@ class CreateEventVC: UIViewController {
     private var colorTags: [ColorTag] = []
     private var repeatOptions: [RepeatItem] = []
     private var alertOptions: [AlertItem] = []
+    private var loadedDetail: EventDetailFull?
 
     // Vote
     private var voteQuestions: [VoteQuestionDraft] = []
@@ -72,10 +73,14 @@ class CreateEventVC: UIViewController {
     private var voteScheduleStart: Date?
     private var voteScheduleEnd: Date?
 
-    // Attachments
+    // Attachments — server-saved (detail mode, loaded from API)
     private var externalAttachmentIds: [Int] = []
     private var vaultAttachmentIds: [Int] = []
     private var eventPathId: Int?   // path ID resolved from scope (used for vault picker in detail mode)
+
+    // Locally picked files (not yet uploaded — sent in create/update POST)
+    private var selectedExternalFiles: [(tag: Int, file: MultipartFile)] = []
+    private var nextLocalFileTag = 10_000
 
     // MARK: - Header
     private let headerView = UIView()
@@ -1737,12 +1742,21 @@ class CreateEventVC: UIViewController {
         }
         viewModel.onLookups = { [weak self] data in
             DispatchQueue.main.async {
-                self?.repeatOptions = data.repeats ?? []
-                self?.alertOptions = data.alerts ?? []
+                guard let self = self else { return }
+                self.repeatOptions = data.repeats ?? []
+                self.alertOptions = data.alerts ?? []
+                // Re-apply repeat/alert labels if detail already loaded
+                if let detail = self.loadedDetail {
+                    self.applyRepeatAlertLabels(from: detail)
+                }
             }
         }
         viewModel.onEventDetail = { [weak self] detail in
-            DispatchQueue.main.async { self?.populateForEdit(detail) }
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.loadedDetail = detail
+                self.populateForEdit(detail)
+            }
         }
         viewModel.onPlaceSuggestions = { [weak self] predictions in
             DispatchQueue.main.async {
@@ -1898,29 +1912,17 @@ class CreateEventVC: UIViewController {
         btnStartTime.isHidden = isAllDay
         btnEndTime.isHidden = isAllDay
 
-        // Repeat / Alert
+        // Repeat / Alert — store raw IDs; labels applied by applyRepeatAlertLabels
         if let repeatId = detail.repeatFrequency {
             selectedRepeatId = repeatId
-            if let item = repeatOptions.first(where: { $0.id == repeatId }) {
-                selectedRepeat = item.name ?? repeatId
-                btnRepeat.setTitle(item.name, for: .normal)
-            } else {
-                btnRepeat.setTitle(repeatId, for: .normal)
-            }
         }
-        if let alert1 = detail.alert1Minutes {
-            if let item = alertOptions.first(where: { $0.minutes == alert1 }) {
-                selectedAlertId = item.id ?? ""
-                selectedAlert = item.name ?? ""
-                btnAlert.setTitle(item.name, for: .normal)
-            }
+        if let alert1 = detail.alert1Minutes,
+           let item = alertOptions.first(where: { $0.minutes == alert1 }) {
+            selectedAlertId = item.id ?? ""
         }
-        if let alert2 = detail.alert2Minutes {
-            if let item = alertOptions.first(where: { $0.minutes == alert2 }) {
-                selectedSecondAlertId = item.id ?? ""
-                selectedSecondAlert = item.name ?? ""
-                btnSecondAlert.setTitle(item.name, for: .normal)
-            }
+        if let alert2 = detail.alert2Minutes,
+           let item = alertOptions.first(where: { $0.minutes == alert2 }) {
+            selectedSecondAlertId = item.id ?? ""
         }
 
         // Assigned Users
@@ -1975,6 +1977,32 @@ class CreateEventVC: UIViewController {
             btnVoteEndDate.setTitle(displayScheduleFmt.string(from: end), for: .normal)
             btnVoteEndTime.setTitle(displayScheduleTimeFmt.string(from: end), for: .normal)
         }
+
+        // If lookups already arrived, apply labels now; otherwise onLookups will do it
+        if !repeatOptions.isEmpty || !alertOptions.isEmpty {
+            applyRepeatAlertLabels(from: detail)
+        }
+    }
+
+    private func applyRepeatAlertLabels(from detail: EventDetailFull) {
+        if let repeatId = detail.repeatFrequency,
+           let item = repeatOptions.first(where: { $0.id == repeatId }) {
+            selectedRepeat = item.name ?? repeatId
+            selectedRepeatId = repeatId
+            btnRepeat.setTitle(item.name, for: .normal)
+        }
+        if let alert1 = detail.alert1Minutes,
+           let item = alertOptions.first(where: { $0.minutes == alert1 }) {
+            selectedAlertId = item.id ?? ""
+            selectedAlert = item.name ?? ""
+            btnAlert.setTitle(item.name, for: .normal)
+        }
+        if let alert2 = detail.alert2Minutes,
+           let item = alertOptions.first(where: { $0.minutes == alert2 }) {
+            selectedSecondAlertId = item.id ?? ""
+            selectedSecondAlert = item.name ?? ""
+            btnSecondAlert.setTitle(item.name, for: .normal)
+        }
     }
 
     // MARK: - Actions
@@ -2010,46 +2038,45 @@ class CreateEventVC: UIViewController {
             }
         }
 
-        var params: [String: Any] = [
+        // Multipart needs [String: String] — build flat bracket-notation params
+        var strParams: [String: String] = [
             "title": name,
             "event_type": eventType,
             "color": selectedColorHex
         ]
-        if let key = selectedColorKey { params["color_tag_key"] = key }
+        if let key = selectedColorKey { strParams["color_tag_key"] = key }
 
         if eventType == "Meeting" {
             if let link = txtMeetingLink.text, !link.isEmpty {
-                params["meeting_link"] = link
-                params["meeting_provider"] = meetingProvider
+                strParams["meeting_link"] = link
+                strParams["meeting_provider"] = meetingProvider
             }
             if let location = txtLocation.text, !location.isEmpty {
-                params["location"] = location
-                if let lat = selectedPlace?.lat { params["lat"] = lat }
-                if let lng = selectedPlace?.lng { params["lng"] = lng }
+                strParams["location"] = location
+                if let lat = selectedPlace?.lat { strParams["lat"] = "\(lat)" }
+                if let lng = selectedPlace?.lng { strParams["lng"] = "\(lng)" }
             }
         }
 
         if eventType == "Vote" {
-            if let desc = tvDescription.text, !desc.isEmpty { params["description"] = desc }
-            // Build questions payload
-            if !voteQuestions.isEmpty {
-                let qs: [[String: Any]] = voteQuestions.map { q in
-                    var qd: [String: Any] = ["question": q.question, "allow_multiple": q.allowMultiple]
-                    if let id = q.id { qd["id"] = id }
-                    qd["options"] = q.options.map { o -> [String: Any] in
-                        var od: [String: Any] = ["label": o.label]
-                        if let id = o.id { od["id"] = id }
-                        return od
-                    }
-                    return qd
+            if let desc = tvDescription.text, !desc.isEmpty { strParams["description"] = desc }
+            // Vote questions — bracket notation (multipart cannot send nested JSON arrays)
+            for (qi, q) in voteQuestions.enumerated() {
+                let base = "questions[\(qi)]"
+                strParams["\(base)[question]"] = q.question
+                strParams["\(base)[allow_multiple]"] = q.allowMultiple ? "1" : "0"
+                strParams["\(base)[show_results]"] = q.dontShowResults ? "0" : "1"
+                if let qId = q.id { strParams["\(base)[id]"] = "\(qId)" }
+                for (oi, o) in q.options.enumerated() {
+                    strParams["\(base)[options][\(oi)][label]"] = o.label
+                    if let oId = o.id { strParams["\(base)[options][\(oi)][id]"] = "\(oId)" }
                 }
-                params["questions"] = qs
             }
             // Vote schedule
             let isoFmt = ISO8601DateFormatter()
             isoFmt.formatOptions = [.withInternetDateTime]
-            if let vs = voteScheduleStart { params["vote_starts_at"] = isoFmt.string(from: vs) }
-            if let ve = voteScheduleEnd { params["vote_ends_at"] = isoFmt.string(from: ve) }
+            if let vs = voteScheduleStart { strParams["vote_starts_at"] = isoFmt.string(from: vs) }
+            if let ve = voteScheduleEnd { strParams["vote_ends_at"] = isoFmt.string(from: ve) }
         }
 
         let fmt = DateFormatter()
@@ -2058,32 +2085,42 @@ class CreateEventVC: UIViewController {
         timeFmt.dateFormat = "HH:mm"
 
         if let start = startDate {
-            params["start_date"] = fmt.string(from: start)
-            if !isAllDay { params["start_time"] = timeFmt.string(from: start) }
+            strParams["start_date"] = fmt.string(from: start)
+            if !isAllDay { strParams["start_time"] = timeFmt.string(from: start) }
         }
         if let end = endDate {
-            params["end_date"] = fmt.string(from: end)
-            if !isAllDay { params["end_time"] = timeFmt.string(from: end) }
+            strParams["end_date"] = fmt.string(from: end)
+            if !isAllDay { strParams["end_time"] = timeFmt.string(from: end) }
         }
 
-        params["is_all_day"] = isAllDay
-        if !selectedRepeatId.isEmpty { params["repeat"] = selectedRepeatId }
-        if !selectedAlertId.isEmpty { params["alert_1"] = selectedAlertId }
-        if !selectedSecondAlertId.isEmpty { params["alert_2"] = selectedSecondAlertId }
+        strParams["is_all_day"] = isAllDay ? "1" : "0"
+        if !selectedRepeatId.isEmpty { strParams["repeat"] = selectedRepeatId }
+        if !selectedAlertId.isEmpty { strParams["alert_1"] = selectedAlertId }
+        if !selectedSecondAlertId.isEmpty { strParams["alert_2"] = selectedSecondAlertId }
 
-        if !externalEmails.isEmpty { params["external_emails"] = externalEmails }
-        if !assignedUsers.isEmpty { params["user_ids"] = assignedUsers.map { $0.id } }
+        // Arrays in bracket notation
+        for (i, email) in externalEmails.enumerated() {
+            strParams["external_emails[\(i)]"] = email
+        }
+        for (i, user) in assignedUsers.enumerated() {
+            strParams["user_ids[\(i)]"] = "\(user.id)"
+        }
+        // Vault (internal) attachment IDs
+        for (i, id) in vaultAttachmentIds.enumerated() {
+            strParams["internal_attachments[\(i)]"] = "\(id)"
+        }
 
         if case .create(let targetType, let targetId, _, _, _) = mode {
-            if let type = targetType { params["target_type"] = type }
-            if let id = targetId { params["target_id"] = id }
+            if let type = targetType { strParams["target_type"] = type }
+            if let id = targetId { strParams["target_id"] = "\(id)" }
         }
 
+        let files = selectedExternalFiles.map { $0.file }
         switch mode {
         case .create:
-            viewModel.createEvent(params: params)
+            viewModel.createEvent(params: strParams, files: files)
         case .detail(let eventId):
-            viewModel.updateEvent(eventId: eventId, params: params)
+            viewModel.updateEvent(eventId: eventId, params: strParams, files: files)
         }
     }
 
@@ -2267,6 +2304,61 @@ class CreateEventVC: UIViewController {
             }
         }
         present(vc, animated: true)
+    }
+
+    // Adds a row for a locally-picked file (not yet on server). Tag identifies it in selectedExternalFiles.
+    private func addLocalFileRow(name: String, tag: Int) {
+        let row = UIView()
+        row.translatesAutoresizingMaskIntoConstraints = false
+        row.heightAnchor.constraint(equalToConstant: 36).isActive = true
+
+        let icon = UIImageView(image: UIImage(systemName: "doc.fill"))
+        icon.tintColor = tealColor
+        icon.contentMode = .scaleAspectFit
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.widthAnchor.constraint(equalToConstant: 18).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 18).isActive = true
+
+        let nameLbl = UILabel()
+        nameLbl.text = name
+        nameLbl.font = UIFont.systemFont(ofSize: 13)
+        nameLbl.textColor = darkText
+        nameLbl.translatesAutoresizingMaskIntoConstraints = false
+
+        let removeBtn = UIButton(type: .system)
+        if #available(iOS 13.0, *) {
+            removeBtn.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
+        } else {
+            removeBtn.setTitle("✕", for: .normal)
+        }
+        removeBtn.tintColor = .systemRed
+        removeBtn.tag = tag
+        removeBtn.translatesAutoresizingMaskIntoConstraints = false
+        removeBtn.addTarget(self, action: #selector(removeLocalExternalFile(_:)), for: .touchUpInside)
+
+        row.addSubview(icon)
+        row.addSubview(nameLbl)
+        row.addSubview(removeBtn)
+        NSLayoutConstraint.activate([
+            icon.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            icon.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            removeBtn.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            removeBtn.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            removeBtn.widthAnchor.constraint(equalToConstant: 28),
+            removeBtn.heightAnchor.constraint(equalToConstant: 28),
+            nameLbl.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 8),
+            nameLbl.trailingAnchor.constraint(equalTo: removeBtn.leadingAnchor, constant: -6),
+            nameLbl.centerYAnchor.constraint(equalTo: row.centerYAnchor)
+        ])
+        externalAttachmentsStack.addArrangedSubview(row)
+    }
+
+    @objc private func removeLocalExternalFile(_ sender: UIButton) {
+        selectedExternalFiles.removeAll { $0.tag == sender.tag }
+        if let row = sender.superview {
+            externalAttachmentsStack.removeArrangedSubview(row)
+            row.removeFromSuperview()
+        }
     }
 
     @objc private func removeExternalAttachment(_ sender: UIButton) {
@@ -2667,26 +2759,10 @@ extension CreateEventVC: UIDocumentPickerDelegate {
         }
 
         let fileName = url.lastPathComponent
-        let mimeType = url.mimeType
-        let file = MultipartFile(key: "file", fileName: fileName, data: data, mimeType: mimeType)
-
-        guard case .detail(let eventId) = mode else {
-            // For create mode, store locally and upload after event is created
-            showToast("File selected: \(fileName)")
-            return
-        }
-
-        viewModel.uploadAttachment(eventId: eventId, file: file) { [weak self] success, _ in
-            DispatchQueue.main.async {
-                if success {
-                    self?.showToast("File uploaded successfully")
-                    // Reload detail to get attachment ID
-                    self?.viewModel.fetchEventDetail(eventId: eventId)
-                } else {
-                    self?.showToast("Failed to upload file")
-                }
-            }
-        }
+        let tag = nextLocalFileTag; nextLocalFileTag += 1
+        let file = MultipartFile(key: "external_attachments[]", fileName: fileName, data: data, mimeType: url.mimeType)
+        selectedExternalFiles.append((tag: tag, file: file))
+        DispatchQueue.main.async { self.addLocalFileRow(name: fileName, tag: tag) }
     }
 }
 

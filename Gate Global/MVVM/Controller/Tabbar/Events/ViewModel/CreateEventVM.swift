@@ -65,44 +65,54 @@ class CreateEventVM {
 
     // MARK: - Create Event
 
-    func createEvent(params: [String: Any]) {
+    func createEvent(params: [String: String], files: [MultipartFile]) {
         APIClient.sharedInstance.showIndicator()
-        APIClient.sharedInstance.request(
-            method: .post,
-            url: .events,
-            parameters: params,
+        APIClient.sharedInstance.uploadMultipart(
+            urlString: .events,
+            method: "POST",
             needUserToken: true,
-            responseType: CreateEventResponse.self,
-            parameterEncoding: .json
-        ) { [weak self] response, error, _ in
+            parameters: params,
+            files: files
+        ) { [weak self] result in
             APIClient.sharedInstance.hideIndicator()
             guard let self = self else { return }
-            if let error = error { self.onError?(error); return }
-            guard let response = response else { self.onError?("No response"); return }
-            if response.success { self.onSuccess?(response.message) }
-            else { self.onError?(response.message) }
+            switch result {
+            case .success(let data):
+                if let response = try? JSONDecoder().decode(CreateEventResponse.self, from: data) {
+                    if response.success { self.onSuccess?(response.message) }
+                    else { self.onError?(response.message) }
+                } else { self.onError?("Failed to parse response") }
+            case .failure(let error):
+                self.onError?(error.localizedDescription)
+            }
         }
     }
 
     // MARK: - Update Event
 
-    func updateEvent(eventId: Int, params: [String: Any]) {
+    func updateEvent(eventId: Int, params: [String: String], files: [MultipartFile]) {
+        var multipartParams = params
+        multipartParams["_method"] = "PATCH"
         APIClient.sharedInstance.showIndicator()
-        APIClient.sharedInstance.request(
-            method: .put,
-            url: .events,
-            parameters: params,
+        APIClient.sharedInstance.uploadMultipart(
+            urlString: .events,
             pathComponent: "/\(eventId)",
+            method: "POST",
             needUserToken: true,
-            responseType: CreateEventResponse.self,
-            parameterEncoding: .json
-        ) { [weak self] response, error, _ in
+            parameters: multipartParams,
+            files: files
+        ) { [weak self] result in
             APIClient.sharedInstance.hideIndicator()
             guard let self = self else { return }
-            if let error = error { self.onError?(error); return }
-            guard let response = response else { self.onError?("No response"); return }
-            if response.success { self.onSuccess?(response.message) }
-            else { self.onError?(response.message) }
+            switch result {
+            case .success(let data):
+                if let response = try? JSONDecoder().decode(CreateEventResponse.self, from: data) {
+                    if response.success { self.onSuccess?(response.message) }
+                    else { self.onError?(response.message) }
+                } else { self.onError?("Failed to parse response") }
+            case .failure(let error):
+                self.onError?(error.localizedDescription)
+            }
         }
     }
 

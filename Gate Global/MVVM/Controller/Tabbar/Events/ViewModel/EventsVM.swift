@@ -40,6 +40,7 @@ class EventsVM {
         currentPage = 0
         lastPage = 1
         events = []
+        onSuccess?()   // immediately tell tableView count is now 0
         loadPage(1)
     }
 

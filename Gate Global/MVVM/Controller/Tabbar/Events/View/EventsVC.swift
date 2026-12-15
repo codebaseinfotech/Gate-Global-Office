@@ -290,12 +290,7 @@ class EventsVC: UIViewController {
         lblEventsTitle.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(lblEventsTitle)
 
-        let calImg = UIImage(systemName: "calendar")?.withRenderingMode(.alwaysTemplate)
-        btnCalendar.setImage(calImg, for: .normal)
-        btnCalendar.tintColor = UIColor(named: "primary_color") ?? .darkGray
-        btnCalendar.translatesAutoresizingMaskIntoConstraints = false
-        btnCalendar.addTarget(self, action: #selector(tappedCalendar), for: .touchUpInside)
-        view.addSubview(btnCalendar)
+        // Calendar button intentionally hidden — not shown on Android
     }
 
     private func setupTable() {
@@ -460,13 +455,6 @@ class EventsVC: UIViewController {
             // Title
             lblEventsTitle.topAnchor.constraint(equalTo: searchBarView.bottomAnchor, constant: 15),
             lblEventsTitle.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 15),
-            lblEventsTitle.trailingAnchor.constraint(lessThanOrEqualTo: btnCalendar.leadingAnchor, constant: -8),
-
-            // Calendar icon button
-            btnCalendar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -15),
-            btnCalendar.centerYAnchor.constraint(equalTo: lblEventsTitle.centerYAnchor),
-            btnCalendar.widthAnchor.constraint(equalToConstant: 28),
-            btnCalendar.heightAnchor.constraint(equalToConstant: 28),
 
             // Table
             tableView.topAnchor.constraint(equalTo: lblEventsTitle.bottomAnchor, constant: 10),
@@ -600,6 +588,7 @@ extension EventsVC: UITableViewDelegate, UITableViewDataSource {
             withIdentifier: "EventsTblViewCell",
             for: indexPath
         ) as? EventsTblViewCell else { return UITableViewCell() }
+        guard indexPath.row < viewModel.events.count else { return UITableViewCell() }
         let event = viewModel.events[indexPath.row]
         cell.configure(with: event)
         if let eventId = event.id {

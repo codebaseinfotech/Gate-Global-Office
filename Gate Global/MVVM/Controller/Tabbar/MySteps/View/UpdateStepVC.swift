@@ -27,6 +27,8 @@ class UpdateStepVC: UIViewController {
     private var selectedRepeatApi: String = "never"
     private var selectedAlertMinutes: Int? = nil
     private var selectedSecondAlertMinutes: Int? = nil
+    private var repeats: [RepeatItem] = []
+    private var alerts: [AlertItem] = []
     private var selectedDate: Date?
     private var selectedUsers: [MemberUser] = []
     private var calendarEnabled: Bool = true
@@ -68,6 +70,10 @@ class UpdateStepVC: UIViewController {
     private var externalFilesStack: UIStackView!
     private var internalFilesStack: UIStackView!
 
+    // MARK: - Attachment State
+    private var selectedExternalFiles: [MultipartFile] = []
+    private var selectedInternalFiles: [VaultFileSelection] = []
+
     // MARK: - DropDowns
     private let statusDropDown = DropDown()
     private let repeatDropDown = DropDown()
@@ -96,6 +102,7 @@ class UpdateStepVC: UIViewController {
         setupDropDowns()
         bindViewModel()
         populateForm()
+        viewModel.fetchLookups()
     }
 
     // MARK: - Header
@@ -608,10 +615,10 @@ class UpdateStepVC: UIViewController {
         divider.translatesAutoresizingMaskIntoConstraints = false
 
         // Meta - 2 rows of 3 columns matching Android
-        let repeatLabel = RepeatOption.all.first(where: { $0.apiValue == subStep.repeatFrequency })?.label
+        let repeatLabel = repeats.first(where: { $0.id == subStep.repeatFrequency })?.name
             ?? (subStep.repeatFrequency.flatMap { $0.isEmpty ? nil : $0 } ?? "—")
-        let alertLabel  = AlertOption.option(forMinutes: subStep.alert1Minutes)?.label ?? "—"
-        let alert2Label = AlertOption.option(forMinutes: subStep.alert2Minutes)?.label ?? "—"
+        let alertLabel = alerts.first(where: { $0.minutes == subStep.alert1Minutes })?.name ?? "—"
+        let alert2Label = alerts.first(where: { $0.minutes == subStep.alert2Minutes })?.name ?? "—"
         let calLabel: String
         if let cal = subStep.autoCalendarReminder { calLabel = cal ? "ON" : "OFF" } else { calLabel = "—" }
 
@@ -983,23 +990,19 @@ class UpdateStepVC: UIViewController {
                 refreshUserCircles()
             }
 
-            if let repeatFreq = step.repeatFrequency,
-               let opt = RepeatOption.all.first(where: { $0.apiValue == repeatFreq }) {
+            if let repeatFreq = step.repeatFrequency, !repeatFreq.isEmpty {
                 selectedRepeatApi = repeatFreq
-                btnRepeat.setTitle(opt.label, for: .normal)
-                btnRepeat.setTitleColor(darkTextColor, for: .normal)
+                // Label will be set by refreshLookupDropDowns once lookups arrive
             }
 
-            if let opt = AlertOption.option(forMinutes: step.alert1Minutes) {
-                selectedAlertMinutes = step.alert1Minutes
-                btnAlert.setTitle(opt.label, for: .normal)
-                btnAlert.setTitleColor(darkTextColor, for: .normal)
+            if let minutes = step.alert1Minutes {
+                selectedAlertMinutes = minutes
+                // Label will be set by refreshLookupDropDowns once lookups arrive
             }
 
-            if let opt = AlertOption.option(forMinutes: step.alert2Minutes) {
-                selectedSecondAlertMinutes = step.alert2Minutes
-                btnSecondAlert.setTitle(opt.label, for: .normal)
-                btnSecondAlert.setTitleColor(darkTextColor, for: .normal)
+            if let minutes = step.alert2Minutes {
+                selectedSecondAlertMinutes = minutes
+                // Label will be set by refreshLookupDropDowns once lookups arrive
             }
 
             if let cal = step.autoCalendarReminder {
@@ -1028,35 +1031,35 @@ class UpdateStepVC: UIViewController {
         }
 
         repeatDropDown.anchorView = btnRepeat
-        repeatDropDown.dataSource = RepeatOption.all.map { $0.label }
+        repeatDropDown.dataSource = []
         repeatDropDown.width = 180
         repeatDropDown.selectionAction = { [weak self] index, _ in
-            guard let self = self else { return }
-            let opt = RepeatOption.all[index]
-            self.selectedRepeatApi = opt.apiValue
-            self.btnRepeat.setTitle(opt.label, for: .normal)
+            guard let self = self, index < self.repeats.count else { return }
+            let item = self.repeats[index]
+            self.selectedRepeatApi = item.id ?? ""
+            self.btnRepeat.setTitle(item.name ?? "", for: .normal)
             self.btnRepeat.setTitleColor(self.darkTextColor, for: .normal)
         }
 
         alertDropDown.anchorView = btnAlert
-        alertDropDown.dataSource = AlertOption.all.map { $0.label }
+        alertDropDown.dataSource = []
         alertDropDown.width = 160
         alertDropDown.selectionAction = { [weak self] index, _ in
-            guard let self = self else { return }
-            let opt = AlertOption.all[index]
-            self.selectedAlertMinutes = opt.minutes
-            self.btnAlert.setTitle(opt.label, for: .normal)
+            guard let self = self, index < self.alerts.count else { return }
+            let item = self.alerts[index]
+            self.selectedAlertMinutes = item.minutes
+            self.btnAlert.setTitle(item.name ?? "", for: .normal)
             self.btnAlert.setTitleColor(self.darkTextColor, for: .normal)
         }
 
         secondAlertDropDown.anchorView = btnSecondAlert
-        secondAlertDropDown.dataSource = AlertOption.all.map { $0.label }
+        secondAlertDropDown.dataSource = []
         secondAlertDropDown.width = 160
         secondAlertDropDown.selectionAction = { [weak self] index, _ in
-            guard let self = self else { return }
-            let opt = AlertOption.all[index]
-            self.selectedSecondAlertMinutes = opt.minutes
-            self.btnSecondAlert.setTitle(opt.label, for: .normal)
+            guard let self = self, index < self.alerts.count else { return }
+            let item = self.alerts[index]
+            self.selectedSecondAlertMinutes = item.minutes
+            self.btnSecondAlert.setTitle(item.name ?? "", for: .normal)
             self.btnSecondAlert.setTitleColor(self.darkTextColor, for: .normal)
         }
     }
@@ -1093,6 +1096,39 @@ class UpdateStepVC: UIViewController {
                 }
             }
         }
+        viewModel.onLookups = { [weak self] data in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.repeats = data.repeats ?? []
+                self.alerts = data.alerts ?? []
+                self.refreshLookupDropDowns()
+            }
+        }
+    }
+
+    private func refreshLookupDropDowns() {
+        repeatDropDown.dataSource = repeats.map { $0.name ?? "" }
+        alertDropDown.dataSource = alerts.map { $0.name ?? "" }
+        secondAlertDropDown.dataSource = alerts.map { $0.name ?? "" }
+
+        // Re-apply labels for update mode now that we have API names
+        if case .update(let step) = mode {
+            if let repeatFreq = step.repeatFrequency,
+               let item = repeats.first(where: { $0.id == repeatFreq }) {
+                btnRepeat.setTitle(item.name ?? repeatFreq, for: .normal)
+                btnRepeat.setTitleColor(darkTextColor, for: .normal)
+            }
+            if let minutes = step.alert1Minutes,
+               let item = alerts.first(where: { $0.minutes == minutes }) {
+                btnAlert.setTitle(item.name ?? "\(minutes) min", for: .normal)
+                btnAlert.setTitleColor(darkTextColor, for: .normal)
+            }
+            if let minutes = step.alert2Minutes,
+               let item = alerts.first(where: { $0.minutes == minutes }) {
+                btnSecondAlert.setTitle(item.name ?? "\(minutes) min", for: .normal)
+                btnSecondAlert.setTitleColor(darkTextColor, for: .normal)
+            }
+        }
     }
 
     // MARK: - Actions
@@ -1104,63 +1140,48 @@ class UpdateStepVC: UIViewController {
         let name = txtStepName.text?.trimmingCharacters(in: .whitespaces) ?? ""
         guard !name.isEmpty else { showToast("Step name is required."); return }
 
-        var params: [String: Any] = [
+        // Build common string params (multipart needs [String: String])
+        var strParams: [String: String] = [
             "name": name,
             "description": isDescPlaceholder ? "" : (tvDescription.text ?? ""),
             "status": selectedStatusApi,
             "hashtag": hashtagsString(),
             "repeat_frequency": selectedRepeatApi,
-            "repeat_enabled": selectedRepeatApi != "never",
-            "auto_calendar_reminder": calendarEnabled,
-            "assigned_users": selectedUsers.compactMap { $0.userId }
+            "repeat_enabled": selectedRepeatApi != "never" ? "true" : "false",
+            "auto_calendar_reminder": calendarEnabled ? "true" : "false",
+            "is_flagged": "false"
         ]
-        if let alertMin = selectedAlertMinutes { params["alert_1_minutes"] = alertMin }
-        if let alertMin2 = selectedSecondAlertMinutes { params["alert_2_minutes"] = alertMin2 }
-
+        if let m = selectedAlertMinutes { strParams["alert_1_minutes"] = "\(m)" }
+        if let m = selectedSecondAlertMinutes { strParams["alert_2_minutes"] = "\(m)" }
         if let date = selectedDate {
             let iso = ISO8601DateFormatter()
             iso.formatOptions = [.withInternetDateTime]
-            params["due_at"] = iso.string(from: date)
+            strParams["due_at"] = iso.string(from: date)
+        }
+        for (i, userId) in selectedUsers.compactMap({ $0.userId }).enumerated() {
+            strParams["assigned_users[\(i)]"] = "\(userId)"
+        }
+        for (i, file) in selectedInternalFiles.enumerated() {
+            strParams["internal_attachments[\(i)]"] = "\(file.id)"
         }
 
         switch mode {
         case .update(let step):
             guard let stepId = step.id else { return }
             if step.parentId != nil {
-                viewModel.updateSubStep(subStepId: stepId, params: params)
+                viewModel.updateSubStep(subStepId: stepId, params: strParams, files: selectedExternalFiles)
             } else {
-                viewModel.updateStep(stepId: stepId, params: params)
+                viewModel.updateStep(stepId: stepId, params: strParams, files: selectedExternalFiles)
             }
         case .createSubStep(let parent):
             guard let parentId = parent.id else { return }
-            if let type = parent.steppable?.type { params["steppable_type"] = type }
-            if let steppableId = parent.steppable?.id { params["steppable_id"] = steppableId }
-            viewModel.createSubStep(parentId: parentId, params: params)
-
+            if let type = parent.steppable?.type { strParams["steppable_type"] = type }
+            if let steppableId = parent.steppable?.id { strParams["steppable_id"] = "\(steppableId)" }
+            viewModel.createSubStep(parentId: parentId, params: strParams, files: selectedExternalFiles)
         case .create(let targetType, let targetId, _):
-            var strParams: [String: String] = [
-                "steppable_type": targetType,
-                "steppable_id": "\(targetId)",
-                "name": name,
-                "description": isDescPlaceholder ? "" : (tvDescription.text ?? ""),
-                "status": selectedStatusApi,
-                "hashtag": hashtagsString(),
-                "repeat_frequency": selectedRepeatApi,
-                "repeat_enabled": selectedRepeatApi != "never" ? "true" : "false",
-                "auto_calendar_reminder": calendarEnabled ? "true" : "false",
-                "is_flagged": "false"
-            ]
-            if let m = selectedAlertMinutes { strParams["alert_1_minutes"] = "\(m)" }
-            if let m = selectedSecondAlertMinutes { strParams["alert_2_minutes"] = "\(m)" }
-            if let date = selectedDate {
-                let iso = ISO8601DateFormatter()
-                iso.formatOptions = [.withInternetDateTime]
-                strParams["due_at"] = iso.string(from: date)
-            }
-            for (i, userId) in selectedUsers.compactMap({ $0.userId }).enumerated() {
-                strParams["assigned_users[\(i)]"] = "\(userId)"
-            }
-            viewModel.createStep(params: strParams, files: [])
+            strParams["steppable_type"] = targetType
+            strParams["steppable_id"] = "\(targetId)"
+            viewModel.createStep(params: strParams, files: selectedExternalFiles)
         }
     }
 
@@ -1236,6 +1257,7 @@ class UpdateStepVC: UIViewController {
         }
         picker.onFilesSelected = { [weak self] files in
             guard let self = self else { return }
+            self.selectedInternalFiles.append(contentsOf: files)
             DispatchQueue.main.async {
                 for file in files {
                     self.internalFilesStack.addArrangedSubview(self.makeInternalFileRow(file: file))
@@ -1291,6 +1313,7 @@ class UpdateStepVC: UIViewController {
         } else {
             deleteBtn.setTitle("🗑", for: .normal)
         }
+        deleteBtn.tag = file.id
         deleteBtn.translatesAutoresizingMaskIntoConstraints = false
         deleteBtn.addTarget(self, action: #selector(removeInternalFile(_:)), for: .touchUpInside)
 
@@ -1319,6 +1342,7 @@ class UpdateStepVC: UIViewController {
     }
 
     @objc private func removeInternalFile(_ sender: UIButton) {
+        selectedInternalFiles.removeAll { $0.id == sender.tag }
         guard let rowView = sender.superview else { return }
         internalFilesStack.removeArrangedSubview(rowView)
         rowView.removeFromSuperview()
@@ -1679,10 +1703,35 @@ extension UpdateStepVC: UITextFieldDelegate {
 // MARK: - UIDocumentPickerDelegate
 extension UpdateStepVC: UIDocumentPickerDelegate {
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        guard let url = urls.first else { return }
+        guard let url = urls.first, let data = try? Data(contentsOf: url) else { return }
+        let fileName = url.lastPathComponent
+        let mimeType = mimeTypeFor(url: url)
+        let file = MultipartFile(
+            key: "external_attachments[]",
+            fileName: fileName,
+            data: data,
+            mimeType: mimeType
+        )
+        selectedExternalFiles.append(file)
         DispatchQueue.main.async {
-            let row = self.makeFileRow(name: url.lastPathComponent)
+            let row = self.makeFileRow(name: fileName)
             self.externalFilesStack.addArrangedSubview(row)
+        }
+    }
+
+    private func mimeTypeFor(url: URL) -> String {
+        let ext = url.pathExtension.lowercased()
+        switch ext {
+        case "pdf": return "application/pdf"
+        case "jpg", "jpeg": return "image/jpeg"
+        case "png": return "image/png"
+        case "doc": return "application/msword"
+        case "docx": return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        case "xls": return "application/vnd.ms-excel"
+        case "xlsx": return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        case "mp4": return "video/mp4"
+        case "mov": return "video/quicktime"
+        default: return "application/octet-stream"
         }
     }
 }

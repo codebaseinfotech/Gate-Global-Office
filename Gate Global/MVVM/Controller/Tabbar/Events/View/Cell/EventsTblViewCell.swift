@@ -186,7 +186,7 @@ class EventsTblViewCell: UITableViewCell {
             avatarsStack.addArrangedSubview(more)
         }
 
-        // Attachment count with paperclip
+        // Attachment count with Android ic_paperclip icon
         if !lblAttachments.isDescendant(of: avatarsStack) {
             avatarsStack.addArrangedSubview(lblAttachments)
         }
@@ -238,23 +238,26 @@ class EventsTblViewCell: UITableViewCell {
         btnVoteResult.widthAnchor.constraint(greaterThanOrEqualToConstant: 60).isActive = true
         btnVoteResult.heightAnchor.constraint(equalToConstant: 30).isActive = true
 
-        // Users — 30×30 circle with people icon
-        btnUsers.setImage(UIImage(systemName: "person.2"), for: .normal)
-        btnUsers.tintColor = tealColor
+        // Users — 30×30 circle with Android ic_event_users icon
+        btnUsers.setImage(UIImage(named: "ic_event_users"), for: .normal)
+        btnUsers.imageView?.contentMode = .scaleAspectFit
+        btnUsers.imageEdgeInsets = UIEdgeInsets(top: 7, left: 7, bottom: 7, right: 7)
         styleCircleButton(btnUsers)
         btnUsers.addTarget(self, action: #selector(usersTapped), for: .touchUpInside)
         btnUsers.isHidden = true
 
-        // Download — 30×30 circle with arrow.down icon (Android ic_event_download = Material file_download)
-        btnDownload.setImage(UIImage(systemName: "arrow.down"), for: .normal)
-        btnDownload.tintColor = tealColor
-        styleCircleButton(btnDownload)
+        // Download — 30×30 circle with teal border + Android ic_event_download icon
+        btnDownload.setImage(UIImage(named: "ic_event_download"), for: .normal)
+        btnDownload.imageView?.contentMode = .scaleAspectFit
+        btnDownload.imageEdgeInsets = UIEdgeInsets(top: 7, left: 7, bottom: 7, right: 7)
+        styleCircleButton(btnDownload, borderColor: UIColor(red: 0.604, green: 0.663, blue: 0.702, alpha: 1))
         btnDownload.addTarget(self, action: #selector(downloadTapped), for: .touchUpInside)
         btnDownload.isHidden = true
 
-        // Delete — 30×30 circle with red trash icon (Android ic_event_delete fill #D64545)
-        btnDelete.setImage(UIImage(systemName: "trash"), for: .normal)
-        btnDelete.tintColor = UIColor(red: 0.839, green: 0.271, blue: 0.271, alpha: 1) // #D64545
+        // Delete — 30×30 circle with same gray border as download + Android ic_event_delete icon
+        btnDelete.setImage(UIImage(named: "ic_event_delete"), for: .normal)
+        btnDelete.imageView?.contentMode = .scaleAspectFit
+        btnDelete.imageEdgeInsets = UIEdgeInsets(top: 7, left: 7, bottom: 7, right: 7)
         styleCircleButton(btnDelete)
         btnDelete.addTarget(self, action: #selector(deleteTapped), for: .touchUpInside)
         btnDelete.isHidden = true
@@ -283,14 +286,13 @@ class EventsTblViewCell: UITableViewCell {
         lblScope.trailingAnchor.constraint(lessThanOrEqualTo: actionsStack.leadingAnchor, constant: -8).isActive = true
     }
 
-    private func styleCircleButton(_ btn: UIButton) {
+    private func styleCircleButton(_ btn: UIButton, borderColor: UIColor = UIColor(red: 0.604, green: 0.663, blue: 0.702, alpha: 1)) {
         btn.translatesAutoresizingMaskIntoConstraints = false
         btn.backgroundColor = .white
         btn.layer.cornerRadius = 15
         btn.layer.masksToBounds = true
         btn.layer.borderWidth = 1
-        // Android bg_event_action_circle stroke = #9AA9B3
-        btn.layer.borderColor = UIColor(red: 0.604, green: 0.663, blue: 0.702, alpha: 1).cgColor
+        btn.layer.borderColor = borderColor.cgColor
         btn.widthAnchor.constraint(equalToConstant: 30).isActive = true
         btn.heightAnchor.constraint(equalToConstant: 30).isActive = true
     }
@@ -310,7 +312,7 @@ class EventsTblViewCell: UITableViewCell {
 
         // Event type chip (Android bg_event_chip_gray = #EEF0F2, 8dp corners)
         let typeText = event.eventType ?? ""
-        lblEventType.text = " \(typeText) "
+        lblEventType.text = "  \(typeText)  "
         lblEventType.font = UIFont.systemFont(ofSize: 11)
         lblEventType.backgroundColor = UIColor(hex: "EEF0F2") ?? UIColor(red: 0.933, green: 0.941, blue: 0.949, alpha: 1)
         lblEventType.textColor = UIColor(red: 0.25, green: 0.25, blue: 0.25, alpha: 1)
@@ -320,7 +322,7 @@ class EventsTblViewCell: UITableViewCell {
         let statusRaw = (event.status ?? "").lowercased()
         let statusText = statusRaw.replacingOccurrences(of: "_", with: " ").capitalized
         lblStatus.font = UIFont.systemFont(ofSize: 11)
-        lblStatus.text = " \(statusText) "
+        lblStatus.text = "  \(statusText)  "
         switch statusRaw {
         case "upcoming":
             lblStatus.backgroundColor = UIColor(red: 0.863, green: 0.925, blue: 0.961, alpha: 1) // #DCEBF5
@@ -343,7 +345,7 @@ class EventsTblViewCell: UITableViewCell {
         // Time (formatted "7:30 AM - 3:30 PM" or "All Day")
         lblTime.font = UIFont.systemFont(ofSize: 11)
         if event.dueDate?.isAllDay == true {
-            lblTime.text = " All Day "
+            lblTime.text = "  All Day  "
             lblTime.backgroundColor = UIColor(hex: "EEF0F2") ?? UIColor(red: 0.933, green: 0.941, blue: 0.949, alpha: 1)
             lblTime.textColor = .black
             lblTime.isHidden = false
@@ -352,7 +354,7 @@ class EventsTblViewCell: UITableViewCell {
             if timeStr.isEmpty {
                 lblTime.isHidden = true
             } else {
-                lblTime.text = " \(timeStr) "
+                lblTime.text = "  \(timeStr)  "
                 lblTime.backgroundColor = UIColor(hex: "EEF0F2") ?? UIColor(red: 0.933, green: 0.941, blue: 0.949, alpha: 1)
                 lblTime.textColor = .black
                 lblTime.isHidden = false
@@ -384,7 +386,7 @@ class EventsTblViewCell: UITableViewCell {
                 scopeChipsStack.addArrangedSubview(arrow)
             }
             let chip = UILabel()
-            chip.text = " \(name) "
+            chip.text = "  \(name)  "
             chip.font = UIFont.systemFont(ofSize: 11, weight: .medium)
             chip.textColor = fg
             chip.backgroundColor = bg
@@ -399,17 +401,17 @@ class EventsTblViewCell: UITableViewCell {
         let users = event.assignedUsers ?? []
         populateAvatars(users)
         let attachCount = event.attachments?.count ?? 0
+        let grayHint = UIColor(red: 0.6, green: 0.6, blue: 0.6, alpha: 1) // colorGrayHint
         if attachCount > 0 {
-            let config = UIImage.SymbolConfiguration(pointSize: 11, weight: .regular)
-            let clipImg = UIImage(systemName: "paperclip", withConfiguration: config)?
-                .withTintColor(UIColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1), renderingMode: .alwaysOriginal)
+            let clipImg = UIImage(named: "ic_paperclip")?
+                .withTintColor(grayHint, renderingMode: .alwaysOriginal)
             let imgAttach = NSTextAttachment()
             imgAttach.image = clipImg
             imgAttach.bounds = CGRect(x: 0, y: -2, width: 12, height: 12)
             let str = NSMutableAttributedString(attachment: imgAttach)
             str.append(NSAttributedString(string: " \(attachCount)", attributes: [
                 .font: UIFont.systemFont(ofSize: 12),
-                .foregroundColor: UIColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1),
+                .foregroundColor: grayHint,
             ]))
             lblAttachments.attributedText = str
             lblAttachments.isHidden = false

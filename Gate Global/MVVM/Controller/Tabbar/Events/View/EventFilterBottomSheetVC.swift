@@ -47,7 +47,7 @@ class EventFilterBottomSheetVC: UIViewController {
 
     // Colors
     private let teal = UIColor(red: 0.325, green: 0.451, blue: 0.529, alpha: 1.0)
-    private let borderGray = UIColor(red: 0.78, green: 0.78, blue: 0.78, alpha: 1.0)
+    private let borderGray = UIColor(red: 0.812, green: 0.831, blue: 0.847, alpha: 1.0) // #CFD4D8 — matches Android bg_filter_field stroke
     private let labelGray = UIColor(red: 0.42, green: 0.42, blue: 0.42, alpha: 1.0)
 
     // Sheet
@@ -145,11 +145,15 @@ class EventFilterBottomSheetVC: UIViewController {
         sheetView.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         sheetView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(sheetView)
+        // Sheet bottom is always pinned; height is content-driven (no fixed multiplier).
+        // greaterThanOrEqualTo cap stops it going above safe area like Android MaxHeightScrollView.
+        let maxTop = sheetView.topAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor, constant: 60)
+        maxTop.priority = .required
         NSLayoutConstraint.activate([
             sheetView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             sheetView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             sheetView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            sheetView.heightAnchor.constraint(equalTo: view.heightAnchor, multiplier: 0.80),
+            maxTop,
         ])
         sheetView.transform = CGAffineTransform(translationX: 0, y: UIScreen.main.bounds.height)
     }
@@ -232,6 +236,9 @@ class EventFilterBottomSheetVC: UIViewController {
         setupInlineDrop(dropFrom, in: contentStack)
         setupInlineDrop(dropTo, in: contentStack)
 
+        // Wrap scrollView to content height by default; can grow when date picker expands.
+        let wrapHeight = scrollView.heightAnchor.constraint(equalTo: contentStack.heightAnchor)
+        wrapHeight.priority = .defaultHigh
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: headerView.bottomAnchor),
             scrollView.leadingAnchor.constraint(equalTo: sheetView.leadingAnchor),
@@ -241,6 +248,7 @@ class EventFilterBottomSheetVC: UIViewController {
             contentStack.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor),
             contentStack.bottomAnchor.constraint(equalTo: scrollView.bottomAnchor),
             contentStack.widthAnchor.constraint(equalTo: scrollView.widthAnchor),
+            wrapHeight,
         ])
     }
 
@@ -254,31 +262,37 @@ class EventFilterBottomSheetVC: UIViewController {
         sep.translatesAutoresizingMaskIntoConstraints = false
         buttonContainer.addSubview(sep)
 
+        // Android bg_vault_cancel: white fill, #5B6B7B gray border + text
+        let grayMuted = UIColor(red: 0.357, green: 0.420, blue: 0.482, alpha: 1) // #5B6B7B
         btnClear.setTitle("Clear", for: .normal)
-        btnClear.setTitleColor(teal, for: .normal)
-        btnClear.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .medium)
+        btnClear.setTitleColor(grayMuted, for: .normal)
+        btnClear.titleLabel?.font = UIFont.systemFont(ofSize: 14, weight: .medium)
         btnClear.layer.cornerRadius = 22
-        btnClear.layer.borderWidth = 1.5
-        btnClear.layer.borderColor = teal.cgColor
+        btnClear.layer.borderWidth = 1
+        btnClear.layer.borderColor = grayMuted.cgColor
         btnClear.backgroundColor = .white
+        btnClear.contentEdgeInsets = UIEdgeInsets(top: 0, left: 22, bottom: 0, right: 22)
         btnClear.translatesAutoresizingMaskIntoConstraints = false
         btnClear.addTarget(self, action: #selector(tappedClear), for: .touchUpInside)
         buttonContainer.addSubview(btnClear)
 
+        // Android bg_button_primary_pill: colorPrimary fill, no border
         btnApply.setTitle("Apply", for: .normal)
         btnApply.setTitleColor(.white, for: .normal)
-        btnApply.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
+        btnApply.titleLabel?.font = UIFont.systemFont(ofSize: 14, weight: .semibold)
         btnApply.layer.cornerRadius = 22
         btnApply.backgroundColor = teal
+        btnApply.contentEdgeInsets = UIEdgeInsets(top: 0, left: 26, bottom: 0, right: 26)
         btnApply.translatesAutoresizingMaskIntoConstraints = false
         btnApply.addTarget(self, action: #selector(tappedApply), for: .touchUpInside)
         buttonContainer.addSubview(btnApply)
 
+        // Android: gravity="end" — buttons right-aligned, wrap_content width
         NSLayoutConstraint.activate([
             buttonContainer.leadingAnchor.constraint(equalTo: sheetView.leadingAnchor),
             buttonContainer.trailingAnchor.constraint(equalTo: sheetView.trailingAnchor),
             buttonContainer.bottomAnchor.constraint(equalTo: sheetView.safeAreaLayoutGuide.bottomAnchor),
-            buttonContainer.heightAnchor.constraint(equalToConstant: 80),
+            buttonContainer.heightAnchor.constraint(equalToConstant: 70),
             scrollView.bottomAnchor.constraint(equalTo: buttonContainer.topAnchor),
 
             sep.topAnchor.constraint(equalTo: buttonContainer.topAnchor),
@@ -286,15 +300,13 @@ class EventFilterBottomSheetVC: UIViewController {
             sep.trailingAnchor.constraint(equalTo: buttonContainer.trailingAnchor),
             sep.heightAnchor.constraint(equalToConstant: 1),
 
-            btnClear.centerYAnchor.constraint(equalTo: buttonContainer.centerYAnchor),
-            btnClear.trailingAnchor.constraint(equalTo: buttonContainer.centerXAnchor, constant: -8),
-            btnClear.widthAnchor.constraint(equalToConstant: 140),
-            btnClear.heightAnchor.constraint(equalToConstant: 44),
-
+            btnApply.trailingAnchor.constraint(equalTo: buttonContainer.trailingAnchor, constant: -12),
             btnApply.centerYAnchor.constraint(equalTo: buttonContainer.centerYAnchor),
-            btnApply.leadingAnchor.constraint(equalTo: buttonContainer.centerXAnchor, constant: 8),
-            btnApply.widthAnchor.constraint(equalToConstant: 140),
-            btnApply.heightAnchor.constraint(equalToConstant: 44),
+            btnApply.heightAnchor.constraint(equalToConstant: 42),
+
+            btnClear.trailingAnchor.constraint(equalTo: btnApply.leadingAnchor, constant: -8),
+            btnClear.centerYAnchor.constraint(equalTo: buttonContainer.centerYAnchor),
+            btnClear.heightAnchor.constraint(equalToConstant: 42),
         ])
     }
 
@@ -327,8 +339,8 @@ class EventFilterBottomSheetVC: UIViewController {
         btn.addTarget(self, action: action, for: .touchUpInside)
         box.addSubview(btn)
 
-        chevron.image = UIImage(systemName: "chevron.down")
-        chevron.tintColor = borderGray
+        chevron.image = UIImage(named: "ic_down_arrow")?.withRenderingMode(.alwaysTemplate)
+        chevron.tintColor = UIColor(red: 0.537, green: 0.537, blue: 0.537, alpha: 1) // #898989
         chevron.contentMode = .scaleAspectFit
         chevron.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(chevron)
@@ -390,8 +402,8 @@ class EventFilterBottomSheetVC: UIViewController {
             btn.addTarget(self, action: action, for: .touchUpInside)
             box.addSubview(btn)
 
-            chevron.image = UIImage(systemName: "chevron.down")
-            chevron.tintColor = borderGray
+            chevron.image = UIImage(named: "ic_down_arrow")?.withRenderingMode(.alwaysTemplate)
+            chevron.tintColor = UIColor(red: 0.537, green: 0.537, blue: 0.537, alpha: 1) // #898989
             chevron.contentMode = .scaleAspectFit
             chevron.translatesAutoresizingMaskIntoConstraints = false
             box.addSubview(chevron)
@@ -628,7 +640,7 @@ class EventFilterBottomSheetVC: UIViewController {
         setBox(btn: btnPath, box: boxPath, chevron: chevronPath, title: currentFilter.pathName, placeholder: "All Paths", enabled: true)
         setBox(btn: btnTrack, box: boxTrack, chevron: chevronTrack, title: currentFilter.trackName, placeholder: "All Tracks", enabled: currentFilter.pathId != nil)
         setBox(btn: btnDest, box: boxDest, chevron: chevronDest, title: currentFilter.destinationName, placeholder: "All Destinations", enabled: currentFilter.trackId != nil)
-        setBox(btn: btnStatus, box: boxStatus, chevron: chevronStatus, title: currentFilter.status?.capitalized, placeholder: "All Status", enabled: true)
+        setBox(btn: btnStatus, box: boxStatus, chevron: chevronStatus, title: currentFilter.status, placeholder: "All Status", enabled: true)
         setBox(btn: btnFrom, box: boxFrom, chevron: chevronFrom, title: currentFilter.from.map { formatDisplayDate($0) }, placeholder: "Select date", enabled: true)
         setBox(btn: btnTo, box: boxTo, chevron: chevronTo, title: currentFilter.to.map { formatDisplayDate($0) }, placeholder: "Select date", enabled: true)
     }
@@ -750,7 +762,7 @@ class EventFilterBottomSheetVC: UIViewController {
         for s in statuses {
             opts.append((s, { [weak self] in
                 guard let self = self else { return }
-                self.currentFilter.status = s.lowercased()
+                self.currentFilter.status = s
                 self.setBox(btn: self.btnStatus, box: self.boxStatus, chevron: self.chevronStatus, title: s, placeholder: "All Status", enabled: true)
             }))
         }
@@ -786,12 +798,20 @@ class EventFilterBottomSheetVC: UIViewController {
 
     @objc private func tappedClear() {
         closeCurrent()
-        currentFilter = .empty
-        tracks = []; destinations = []
-        applyCurrentFilter()
+        delegate?.didApplyFilter(.empty)
+        animateOut()
     }
 
     @objc private func tappedApply() {
+        if let from = currentFilter.from, let to = currentFilter.to,
+           let fromDate = apiDateFormatter.date(from: from),
+           let toDate = apiDateFormatter.date(from: to),
+           toDate < fromDate {
+            let alert = UIAlertController(title: nil, message: "To date can't be before From date", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            present(alert, animated: true)
+            return
+        }
         delegate?.didApplyFilter(currentFilter)
         animateOut()
     }
