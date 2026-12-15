@@ -80,7 +80,9 @@
       "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO Android\" -name \"*EventAdapter*\" -o -name \"*EventsAdapter*\" 2>/dev/null | grep -v \".git\" | head -5)",
       "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO Android\" -name \"EventCardUi*\" -o -name \"EventTime*\" 2>/dev/null | grep -v \".git\")",
       "Bash(cd \"/Users/ankitgabani/Documents/Company/SI/GGO\" && xcodebuild -scheme \"Pathrium\" -destination \"platform=iOS Simulator,name=iPhone 17 Pro\" -configuration Debug build 2>&1 | grep -E \"error:|BUILD SUCCEEDED|BUILD FAILED\" | head -20)",
-      "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO Android/gateglobaloffice-main\" -name \"RepeatOptionsBottomSheet.kt\" -o -name \"CustomAlertBottomSheet.kt\" -o -name \"EventFilterBottomSheet.kt\" | xargs ls)"
+      "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO Android/gateglobaloffice-main\" -name \"RepeatOptionsBottomSheet.kt\" -o -name \"CustomAlertBottomSheet.kt\" -o -name \"EventFilterBottomSheet.kt\" | xargs ls)",
+      "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO Android/gateglobaloffice-main\" -name \"*Event*\" -o -name \"*event*\" 2>/dev/null | grep -v \".git\" | sort)",
+      "Bash(find \"/Users/ankitgabani/Documents/Company/SI/GGO/Gate Global\" -name \"*CreatePath*\" -o -name \"*create_path*\" 2>/dev/null | head -10)"
     ]
   }
 }

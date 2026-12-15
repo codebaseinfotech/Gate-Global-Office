@@ -10,6 +10,48 @@ struct CreateEventResponse: Codable {
     let message: String
 }
 
+// MARK: - Place Models
+
+struct PlacePrediction: Codable {
+    let placeId: String?
+    let description: String?
+    let mainText: String?
+    let secondaryText: String?
+    let lat: Double?
+    let lng: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case placeId = "place_id"
+        case description
+        case mainText = "main_text"
+        case secondaryText = "secondary_text"
+        case lat, lng
+    }
+}
+
+struct PlaceSuggestionsResponse: Codable {
+    let success: Bool
+    let data: [PlacePrediction]?
+}
+
+struct PlaceDetails: Codable {
+    let placeId: String?
+    let name: String?
+    let address: String?
+    let lat: Double?
+    let lng: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case placeId = "place_id"
+        case name, address, lat, lng
+    }
+}
+
+struct PlaceDetailsResponse: Codable {
+    let success: Bool
+    let data: PlaceDetails?
+}
+
 class CreateEventVM {
 
     var onSuccess: ((String) -> Void)?
@@ -18,11 +60,13 @@ class CreateEventVM {
     var onLookups: ((LookupData) -> Void)?
     var onEventDetail: ((EventDetailFull) -> Void)?
     var onDeleted: (() -> Void)?
+    var onPlaceSuggestions: (([PlacePrediction]) -> Void)?
+    var onPlaceDetails: ((PlaceDetails) -> Void)?
 
     // MARK: - Create Event
 
     func createEvent(params: [String: Any]) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .post,
             url: .events,
@@ -43,7 +87,7 @@ class CreateEventVM {
     // MARK: - Update Event
 
     func updateEvent(eventId: Int, params: [String: Any]) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .put,
             url: .events,
@@ -65,7 +109,7 @@ class CreateEventVM {
     // MARK: - Delete Event
 
     func deleteEvent(eventId: Int) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .delete,
             url: .events,
@@ -87,7 +131,7 @@ class CreateEventVM {
     // MARK: - Fetch Event Detail (edit / view mode)
 
     func fetchEventDetail(eventId: Int) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .get,
             url: .events,
@@ -153,6 +197,43 @@ class CreateEventVM {
             switch result {
             case .success: completion(true, nil)
             case .failure(let err): completion(false, err.localizedDescription)
+            }
+        }
+    }
+
+    // MARK: - Places Autocomplete
+
+    func searchPlaces(query: String) {
+        guard !query.isEmpty else { return }
+        APIClient.sharedInstance.request(
+            method: .get,
+            url: .placesAutocomplete,
+            parameters: ["q": query],
+            needUserToken: true,
+            responseType: PlaceSuggestionsResponse.self,
+            parameterEncoding: .url
+        ) { [weak self] response, _, _ in
+            guard let self = self else { return }
+            if let predictions = response?.data {
+                self.onPlaceSuggestions?(predictions)
+            }
+        }
+    }
+
+    // MARK: - Place Details
+
+    func getPlaceDetails(placeId: String) {
+        APIClient.sharedInstance.request(
+            method: .get,
+            url: .placesDetails,
+            parameters: ["place_id": placeId],
+            needUserToken: true,
+            responseType: PlaceDetailsResponse.self,
+            parameterEncoding: .url
+        ) { [weak self] response, _, _ in
+            guard let self = self else { return }
+            if let detail = response?.data {
+                self.onPlaceDetails?(detail)
             }
         }
     }

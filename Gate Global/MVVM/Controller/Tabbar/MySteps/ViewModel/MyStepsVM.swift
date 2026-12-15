@@ -47,7 +47,7 @@ class MyStepsVM {
         if let search = currentSearch, !search.isEmpty { params["search"] = search }
         if let status = currentStatus, !status.isEmpty { params["status"] = status }
 
-        if page == 1 { APIClient.sharedInstance.showIndicaor() }
+        if page == 1 { APIClient.sharedInstance.showIndicator() }
         APIClient.sharedInstance.request(
             method: .get,
             url: .steps,
@@ -76,7 +76,7 @@ class MyStepsVM {
     // MARK: - Update Status
 
     func updateStepStatus(stepId: Int, status: String) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .post,
             url: .steps,

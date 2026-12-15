@@ -1,19 +1,32 @@
 //
-//  ViewController.swift
+//  SplashVC.swift
 //  Gate Global
-//
-//  Created by iMac on 03/11/25.
 //
 
 import UIKit
 
-class ViewController: UIViewController {
+class SplashVC: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        // Do any additional setup after loading the view.
+        view.backgroundColor = .white
+        setupLogo()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            AppDelegate.appDelegate.navigateFromSplash()
+        }
     }
 
-
+    private func setupLogo() {
+        let logo = UIImageView(image: UIImage(named: "appLogo"))
+        logo.contentMode = .scaleAspectFit
+        logo.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(logo)
+        NSLayoutConstraint.activate([
+            logo.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            logo.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            logo.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.5),
+            logo.heightAnchor.constraint(equalTo: logo.widthAnchor)
+        ])
+    }
 }
 

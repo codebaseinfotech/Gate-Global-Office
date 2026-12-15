@@ -346,6 +346,8 @@ struct EventDetailFull: Codable {
     let colorTagKey: String?
     let description: String?
     let canEdit: Bool?
+    let createdBy: Int?
+    let scope: EventScope?
     let dueDate: EventDueDate?
     let meeting: EventMeetingDetail?
     let repeatFrequency: String?
@@ -358,10 +360,11 @@ struct EventDetailFull: Codable {
     let voteSchedule: EventVoteSchedule?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, status, color, description, meeting, attachments, questions
+        case id, title, status, color, description, meeting, attachments, questions, scope
         case eventType = "event_type"
         case colorTagKey = "color_tag_key"
         case canEdit = "can_edit"
+        case createdBy = "created_by"
         case dueDate = "due_date"
         case repeatFrequency = "repeat_frequency"
         case alert1Minutes = "alert_1_minutes"

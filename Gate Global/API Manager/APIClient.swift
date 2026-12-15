@@ -1,6 +1,6 @@
 //
 //  APIClient.swift
-//  Qadsia Club
+//  Gate Global
 //
 //  Created by Kenil on 05/02/26.
 //
@@ -50,13 +50,6 @@ class APIClient: NSObject {
             static let instance: APIClient = APIClient()
         }
         return Static.instance
-    }
-    
-    var responseData: NSMutableData!
-    
-    func pushNetworkErrorVC()
-    {
-        
     }
     
     func request<T: Decodable>(
@@ -224,7 +217,7 @@ class APIClient: NSObject {
     }
 
     
-    func showIndicaor() {
+    func showIndicator() {
         SVProgressHUD.show()
     }
     

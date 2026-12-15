@@ -191,15 +191,15 @@ class HomeVC: UIViewController {
     // MARK: - Tab actions
 
     @IBAction func clickedStepsTab(_ sender: Any) {
-        navigationController?.pushViewController(MyStepsVC(), animated: false)
+        navigationController?.setViewControllers([MyStepsVC()], animated: false)
     }
 
     @IBAction func clickedPathTab(_ sender: Any) {
-        navigationController?.pushViewController(PathActivitiesVC(), animated: false)
+        navigationController?.setViewControllers([PathActivitiesVC()], animated: false)
     }
 
     @IBAction func clickedMessageTab(_ sender: Any) {
-        navigationController?.pushViewController(EventsVC(), animated: false)
+        navigationController?.setViewControllers([EventsVC()], animated: false)
     }
 
     @IBAction func tappedSideMenu(_ sender: Any) {

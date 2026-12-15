@@ -49,4 +49,10 @@ enum APIEndPoint: String {
     case colorTags = "v1/color-tags"
     // Calendar view  (GET ?from=&to=&path_id=&track_id=&destination_id=)
     case calendarEvents = "v1/events/calendar"
+    // Place autocomplete (GET ?q=<query>)
+    case placesAutocomplete = "v1/places/autocomplete"
+    // Place details (GET ?place_id=<id>)
+    case placesDetails = "v1/places/details"
+    // Event-scoped user list (GET ?path_id=&track_id=&destination_id=)
+    case eventsUsers = "v1/events/users"
 }

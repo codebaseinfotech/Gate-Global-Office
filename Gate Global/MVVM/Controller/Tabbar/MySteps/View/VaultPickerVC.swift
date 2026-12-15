@@ -263,7 +263,7 @@ class VaultPickerVC: UIViewController {
 
     private func fetchFolders() {
         guard let pid = pathId else { return }
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .get,
             url: .internalAttachmentsSearch,

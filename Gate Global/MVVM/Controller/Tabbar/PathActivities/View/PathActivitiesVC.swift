@@ -70,23 +70,19 @@ class PathActivitiesVC: UIViewController {
     }
 
     @IBAction func clickedHomeTab(_ sender: Any) {
-        let vc = HomeVC()
-        self.navigationController?.pushViewController(vc, animated: false)
+        navigationController?.setViewControllers([HomeVC()], animated: false)
     }
-    
+
     @IBAction func clickedMessageTab(_ sender: Any) {
-        let vc = EventsVC()
-        self.navigationController?.pushViewController(vc, animated: false)
+        navigationController?.setViewControllers([EventsVC()], animated: false)
     }
-    
+
     @IBAction func clickedStepsTab(_ sender: Any) {
-        let vc = MyStepsVC()
-        self.navigationController?.pushViewController(vc, animated: false)
+        navigationController?.setViewControllers([MyStepsVC()], animated: false)
     }
-    
+
     @IBAction func clickedPathTab(_ sender: Any) {
-        let vc = PathActivitiesVC()
-        self.navigationController?.pushViewController(vc, animated: false)
+        // Already on Path
     }
     
     @IBAction func tappedCreatePath(_ sender: Any) {

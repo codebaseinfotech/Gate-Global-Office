@@ -17,7 +17,7 @@ class OTPVerificationVM {
     
     func callVerifyOTPAPI(identifier: String, otp: String) {
         
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         
         let params: Parameters = [
             "identifier": identifier,

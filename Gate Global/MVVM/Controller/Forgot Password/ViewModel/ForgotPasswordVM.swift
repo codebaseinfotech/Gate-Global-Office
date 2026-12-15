@@ -14,7 +14,7 @@ class ForgotPasswordVM {
     var loginResponse: ForgotPassResponseModel?
     
     func callSendOTPAPI(identifier: String) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         
         let params: [String: Any] = [
             "identifier": identifier,

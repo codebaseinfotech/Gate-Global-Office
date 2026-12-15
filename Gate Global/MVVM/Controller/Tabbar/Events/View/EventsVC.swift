@@ -9,8 +9,8 @@ class EventsVC: UIViewController {
 
     // MARK: - ViewModel
     private let viewModel = EventsVM()
-    private var allEvents: [EventItem] = []
     private var searchTimer: Timer?
+    private var activeFilter: EventFilter = .empty
 
     // MARK: - Screen background
     private let screenBg = UIColor(red: 0.929, green: 0.929, blue: 0.929, alpha: 1.0)
@@ -75,7 +75,7 @@ class EventsVC: UIViewController {
                 .joined()
             lblUserInitials.text = initials.isEmpty ? "?" : initials
         }
-        viewModel.fetchEvents()
+        viewModel.fetchEvents(filter: activeFilter)
     }
 
     private func highlightActiveTab(index: Int) {
@@ -490,9 +490,8 @@ class EventsVC: UIViewController {
     private func bindViewModel() {
         viewModel.onSuccess = { [weak self] in
             DispatchQueue.main.async {
-                self?.allEvents = self?.viewModel.events ?? []
                 self?.tableView.reloadData()
-                self?.lblNoEvents.isHidden = !(self?.allEvents.isEmpty ?? true)
+                self?.lblNoEvents.isHidden = !(self?.viewModel.events.isEmpty ?? true)
             }
         }
         viewModel.onError = { [weak self] msg in
@@ -510,7 +509,7 @@ class EventsVC: UIViewController {
         }
         viewModel.onBallotError = { [weak self] msg in
             DispatchQueue.main.async {
-                self?.showToast(msg)
+                self?.showToast(msg, bottomOffset: -90)
             }
         }
         viewModel.onDetailSuccess = { [weak self] detail in
@@ -522,69 +521,38 @@ class EventsVC: UIViewController {
         }
         viewModel.onDetailError = { [weak self] msg in
             DispatchQueue.main.async {
-                self?.showToast(msg)
+                self?.showToast(msg, bottomOffset: -90)
             }
         }
         viewModel.onDeleteSuccess = { [weak self] msg in
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                self.allEvents = self.viewModel.events
                 self.tableView.reloadData()
-                self.showToast(msg.isEmpty ? "Event deleted." : msg)
+                self.showToast(msg.isEmpty ? "Event deleted." : msg, bottomOffset: -90)
             }
         }
     }
 
-    private func showToast(_ message: String) {
-        let toast = UILabel()
-        toast.text = message
-        toast.textAlignment = .center
-        toast.font = UIFont.systemFont(ofSize: 14)
-        toast.textColor = .white
-        toast.backgroundColor = UIColor.black.withAlphaComponent(0.75)
-        toast.layer.cornerRadius = 10
-        toast.clipsToBounds = true
-        toast.numberOfLines = 0
-        view.addSubview(toast)
-        toast.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            toast.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
-            toast.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
-            toast.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -90),
-            toast.heightAnchor.constraint(greaterThanOrEqualToConstant: 40),
-        ])
-        UIView.animate(withDuration: 0.3, delay: 2.0, options: .curveEaseOut) {
-            toast.alpha = 0
-        } completion: { _ in
-            toast.removeFromSuperview()
-        }
-    }
 
     // MARK: - Actions
 
     @objc private func searchTextChanged() {
         searchTimer?.invalidate()
         searchTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self] _ in
-            self?.viewModel.fetchEvents(search: self?.tfSearch.text)
+            guard let self = self else { return }
+            self.viewModel.fetchEvents(search: self.tfSearch.text, filter: self.activeFilter)
         }
     }
 
     @objc private func tappedFilter() {
-        let alert = UIAlertController(title: "Filter Events", message: nil, preferredStyle: .actionSheet)
-        let types = ["All", "Meeting", "Reminder", "Vote"]
-        for type in types {
-            alert.addAction(UIAlertAction(title: type, style: .default) { [weak self] _ in
-                guard let self = self else { return }
-                let eventType = type == "All" ? nil : type
-                self.viewModel.fetchEvents(search: self.tfSearch.text, eventType: eventType)
-                self.lblFilter.text = type == "All" ? "Filter" : type
-            })
-        }
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        if let popover = alert.popoverPresentationController {
-            popover.sourceView = filterView
-        }
-        present(alert, animated: true)
+        let sheet = EventFilterBottomSheetVC(currentFilter: activeFilter)
+        sheet.delegate = self
+        present(sheet, animated: false)
+    }
+
+    private func updateFilterLabel() {
+        let count = activeFilter.activeCount
+        lblFilter.text = count > 0 ? "Filter (\(count))" : "Filter"
     }
 
     @objc private func tappedCalendar() {
@@ -604,8 +572,7 @@ class EventsVC: UIViewController {
     // MARK: - Tab actions
 
     @objc func clickedHomeTab() {
-        let vc = HomeVC()
-        navigationController?.pushViewController(vc, animated: false)
+        navigationController?.setViewControllers([HomeVC()], animated: false)
     }
 
     @objc func clickedEventsTab() {
@@ -613,13 +580,11 @@ class EventsVC: UIViewController {
     }
 
     @objc func clickedStepsTab() {
-        let vc = MyStepsVC()
-        navigationController?.pushViewController(vc, animated: false)
+        navigationController?.setViewControllers([MyStepsVC()], animated: false)
     }
 
     @objc func clickedPathTab() {
-        let vc = PathActivitiesVC()
-        navigationController?.pushViewController(vc, animated: false)
+        navigationController?.setViewControllers([PathActivitiesVC()], animated: false)
     }
 }
 
@@ -627,15 +592,15 @@ class EventsVC: UIViewController {
 extension EventsVC: UITableViewDelegate, UITableViewDataSource {
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        return allEvents.count
+        return viewModel.events.count
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(
+        guard let cell = tableView.dequeueReusableCell(
             withIdentifier: "EventsTblViewCell",
             for: indexPath
-        ) as! EventsTblViewCell
-        let event = allEvents[indexPath.row]
+        ) as? EventsTblViewCell else { return UITableViewCell() }
+        let event = viewModel.events[indexPath.row]
         cell.configure(with: event)
         if let eventId = event.id {
             cell.onVoteClick = { [weak self] in
@@ -673,7 +638,7 @@ extension EventsVC: UITableViewDelegate, UITableViewDataSource {
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        guard let eventId = allEvents[indexPath.row].id else { return }
+        guard let eventId = viewModel.events[indexPath.row].id else { return }
         let vc = CreateEventVC(mode: .detail(eventId: eventId))
         navigationController?.pushViewController(vc, animated: true)
     }
@@ -697,6 +662,15 @@ extension EventsVC: UITextFieldDelegate {
         textField.resignFirstResponder()
         viewModel.fetchEvents(search: textField.text)
         return true
+    }
+}
+
+// MARK: - EventFilterBottomSheetDelegate
+extension EventsVC: EventFilterBottomSheetDelegate {
+    func didApplyFilter(_ filter: EventFilter) {
+        activeFilter = filter
+        updateFilterLabel()
+        viewModel.fetchEvents(search: tfSearch.text, filter: filter)
     }
 }
 

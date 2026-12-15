@@ -18,7 +18,7 @@ class MemberListVM {
     var membersList: [MemberUser] = []
     
     func getMemberList() {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .get,
             url: .getUser,
@@ -56,7 +56,7 @@ class MemberListVM {
     
     func addMemberPath(userIds: [Int], pathId: Int) {
         
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         
         let params: [String: Any] = [
             "shareable_type": "path",

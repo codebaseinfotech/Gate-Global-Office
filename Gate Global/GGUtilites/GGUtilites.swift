@@ -60,6 +60,5 @@ class GGUtilites {
         userDefaults.removeObject(forKey: "access_token")
         userDefaults.removeObject(forKey: "currentUser")
         userDefaults.set(false, forKey: "isUserLogin")
-        userDefaults.synchronize()
     }
 }

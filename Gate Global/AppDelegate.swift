@@ -20,33 +20,40 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        
-        setUpLogin()
-        
         IQKeyboardManager.shared.enable = true
-        
+        setUpSplash()
+        return true
+    }
+
+    func setUpSplash() {
+        let splash = SplashVC()
+        let nav = UINavigationController(rootViewController: splash)
+        nav.navigationBar.isHidden = true
+        self.window?.rootViewController = nav
+        self.window?.makeKeyAndVisible()
+    }
+
+    func navigateFromSplash() {
         if GGUtilites.getIsCurrentUser() {
             setUpHome()
         } else {
             setUpLogin()
         }
-        // Override point for customization after application launch.
-        return true
     }
 
     func setUpLogin() {
         let login = LoginVC()
-        let homeNavigation = UINavigationController(rootViewController: login)
-        homeNavigation.navigationBar.isHidden = true
-        self.window?.rootViewController = homeNavigation
+        let nav = UINavigationController(rootViewController: login)
+        nav.navigationBar.isHidden = true
+        self.window?.rootViewController = nav
         self.window?.makeKeyAndVisible()
     }
-    
+
     func setUpHome() {
-        let login = HomeVC()
-        let homeNavigation = UINavigationController(rootViewController: login)
-        homeNavigation.navigationBar.isHidden = true
-        self.window?.rootViewController = homeNavigation
+        let home = HomeVC()
+        let nav = UINavigationController(rootViewController: home)
+        nav.navigationBar.isHidden = true
+        self.window?.rootViewController = nav
         self.window?.makeKeyAndVisible()
     }
 

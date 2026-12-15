@@ -111,35 +111,35 @@ class UpdateStepVC: UIViewController {
             headerView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 52)
         ])
 
-        if #available(iOS 13.0, *) {
-            let cfg = UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
-            btnBack.setImage(UIImage(systemName: "chevron.left", withConfiguration: cfg), for: .normal)
-        } else {
-            btnBack.setTitle("<", for: .normal)
-        }
-        btnBack.tintColor = .white
+        let darkGold = UIColor(red: 0.373, green: 0.325, blue: 0.129, alpha: 1)
+        btnBack.setTitle("< Back", for: .normal)
+        btnBack.setTitleColor(darkGold, for: .normal)
+        btnBack.titleLabel?.font = .systemFont(ofSize: 13, weight: .medium)
+        btnBack.backgroundColor = goldColor
+        btnBack.layer.cornerRadius = 15
+        btnBack.contentEdgeInsets = UIEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
         btnBack.addTarget(self, action: #selector(tappedBack), for: .touchUpInside)
 
         switch mode {
         case .update(let step):
             lblTitle.text = step.parentId != nil ? "Update Sub Step" : "Update Step"
-            btnAction.setTitle("Update", for: .normal)
+            btnAction.setTitle(step.parentId != nil ? "Update Sub Step +" : "Update Step +", for: .normal)
         case .createSubStep:
             lblTitle.text = "Create Sub Step"
-            btnAction.setTitle("Create", for: .normal)
+            btnAction.setTitle("Create Sub Step +", for: .normal)
         case .create:
             lblTitle.text = "Create Step"
-            btnAction.setTitle("Create", for: .normal)
+            btnAction.setTitle("Create Step +", for: .normal)
         }
 
         lblTitle.font = .systemFont(ofSize: 16, weight: .semibold)
         lblTitle.textColor = .white
 
-        btnAction.setTitleColor(.white, for: .normal)
-        btnAction.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
-        btnAction.backgroundColor = UIColor.white.withAlphaComponent(0.2)
-        btnAction.layer.cornerRadius = 14
-        btnAction.contentEdgeInsets = UIEdgeInsets(top: 6, left: 14, bottom: 6, right: 14)
+        btnAction.setTitleColor(darkGold, for: .normal)
+        btnAction.titleLabel?.font = .systemFont(ofSize: 13, weight: .medium)
+        btnAction.backgroundColor = goldColor
+        btnAction.layer.cornerRadius = 15
+        btnAction.contentEdgeInsets = UIEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
         btnAction.addTarget(self, action: #selector(tappedAction), for: .touchUpInside)
 
         [btnBack, lblTitle, btnAction].forEach {
@@ -150,15 +150,14 @@ class UpdateStepVC: UIViewController {
         NSLayoutConstraint.activate([
             btnBack.leadingAnchor.constraint(equalTo: headerView.leadingAnchor, constant: 16),
             btnBack.bottomAnchor.constraint(equalTo: headerView.bottomAnchor, constant: -12),
-            btnBack.widthAnchor.constraint(equalToConstant: 32),
-            btnBack.heightAnchor.constraint(equalToConstant: 28),
+            btnBack.heightAnchor.constraint(equalToConstant: 30),
 
             lblTitle.centerXAnchor.constraint(equalTo: headerView.centerXAnchor),
             lblTitle.bottomAnchor.constraint(equalTo: headerView.bottomAnchor, constant: -14),
 
             btnAction.trailingAnchor.constraint(equalTo: headerView.trailingAnchor, constant: -16),
             btnAction.bottomAnchor.constraint(equalTo: headerView.bottomAnchor, constant: -10),
-            btnAction.heightAnchor.constraint(equalToConstant: 28)
+            btnAction.heightAnchor.constraint(equalToConstant: 30)
         ])
     }
 
@@ -207,19 +206,6 @@ class UpdateStepVC: UIViewController {
         if let subStepsCard = subStepsCard { pinCard(subStepsCard) }
         pinCard(attachmentCard)
         pinCard(userCard)
-
-        // Delete Step button — only in update mode for top-level steps
-        if case .update(let step) = mode, step.parentId == nil {
-            let deleteBtn = UIButton(type: .system)
-            deleteBtn.setTitle("Delete Step", for: .normal)
-            deleteBtn.setTitleColor(.white, for: .normal)
-            deleteBtn.titleLabel?.font = .boldSystemFont(ofSize: 15)
-            deleteBtn.backgroundColor = UIColor.systemRed
-            deleteBtn.layer.cornerRadius = 10
-            deleteBtn.contentEdgeInsets = UIEdgeInsets(top: 14, left: 24, bottom: 14, right: 24)
-            deleteBtn.addTarget(self, action: #selector(tappedDeleteStep), for: .touchUpInside)
-            pinCard(deleteBtn, topConstant: 20)
-        }
 
         userCard.bottomAnchor.constraint(lessThanOrEqualTo: scrollContent.bottomAnchor, constant: -100).isActive = true
         previousAnchor.constraint(equalTo: scrollContent.bottomAnchor, constant: -32).isActive = true
@@ -277,6 +263,30 @@ class UpdateStepVC: UIViewController {
     private func buildMyStepCard() -> UIView {
         let (card, body) = buildSectionCard(title: "My Step")
 
+        // Add Delete button to header (update mode, top-level steps only)
+        if case .update(let step) = mode, step.parentId == nil, let headerBar = card.subviews.first {
+            let delBtn = UIButton(type: .system)
+            delBtn.setTitle("  Delete", for: .normal)
+            delBtn.setTitleColor(.systemRed, for: .normal)
+            delBtn.titleLabel?.font = .systemFont(ofSize: 13, weight: .medium)
+            if #available(iOS 13.0, *) {
+                let cfg = UIImage.SymbolConfiguration(pointSize: 11, weight: .medium)
+                delBtn.setImage(UIImage(systemName: "trash.fill", withConfiguration: cfg), for: .normal)
+                delBtn.tintColor = .systemRed
+            }
+            delBtn.backgroundColor = .white
+            delBtn.layer.cornerRadius = 14
+            delBtn.contentEdgeInsets = UIEdgeInsets(top: 5, left: 10, bottom: 5, right: 12)
+            delBtn.addTarget(self, action: #selector(tappedDeleteStep), for: .touchUpInside)
+            delBtn.translatesAutoresizingMaskIntoConstraints = false
+            headerBar.addSubview(delBtn)
+            NSLayoutConstraint.activate([
+                delBtn.trailingAnchor.constraint(equalTo: headerBar.trailingAnchor, constant: -14),
+                delBtn.centerYAnchor.constraint(equalTo: headerBar.centerYAnchor),
+                delBtn.heightAnchor.constraint(equalToConstant: 28)
+            ])
+        }
+
         let stack = UIStackView()
         stack.axis = .vertical
         stack.spacing = 14
@@ -332,8 +342,11 @@ class UpdateStepVC: UIViewController {
         btnStatus.addTarget(self, action: #selector(tappedStatus), for: .touchUpInside)
         stack.addArrangedSubview(buildLabeledField(label: "Status", control: wrapButtonInBox(btnStatus)))
 
-        // Hashtag (chip-style input)
-        stack.addArrangedSubview(buildLabeledField(label: "Hashtag", control: buildHashtagChipsField()))
+        // Hashtag (plain text field)
+        txtHashtag.placeholder = "Enter hashtags"
+        txtHashtag.font = .systemFont(ofSize: 14)
+        txtHashtag.borderStyle = .none
+        stack.addArrangedSubview(buildLabeledField(label: "Hashtag", control: wrapInBorderedBox(txtHashtag)))
 
         // Repeat
         styleInputButton(btnRepeat, placeholder: "Never")
@@ -366,43 +379,64 @@ class UpdateStepVC: UIViewController {
     }
 
     private func buildStepForRow() -> UIView {
-        let container = UIView()
+        let box = UIView()
+        box.layer.borderColor = UIColor(red: 0.8, green: 0.8, blue: 0.8, alpha: 1).cgColor
+        box.layer.borderWidth = 1
+        box.layer.cornerRadius = 6
+        box.heightAnchor.constraint(equalToConstant: 48).isActive = true
 
-        let lbl = UILabel()
-        lbl.text = "STEP FOR"
-        lbl.font = .systemFont(ofSize: 11, weight: .semibold)
-        lbl.textColor = tealColor
-        lbl.translatesAutoresizingMaskIntoConstraints = false
+        let stepForLbl = UILabel()
+        stepForLbl.text = "STEP FOR"
+        stepForLbl.font = .systemFont(ofSize: 10, weight: .semibold)
+        stepForLbl.textColor = UIColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1)
+        stepForLbl.translatesAutoresizingMaskIntoConstraints = false
 
         let chip = UIView()
         chip.backgroundColor = tealColor
         chip.layer.cornerRadius = 14
         chip.translatesAutoresizingMaskIntoConstraints = false
 
+        // Flag icon inside chip
+        let chipStack = UIStackView()
+        chipStack.axis = .horizontal
+        chipStack.spacing = 4
+        chipStack.alignment = .center
+        chipStack.isUserInteractionEnabled = false
+        chipStack.translatesAutoresizingMaskIntoConstraints = false
+
+        if #available(iOS 13.0, *) {
+            let flagIcon = UIImageView(image: UIImage(systemName: "flag.fill"))
+            flagIcon.tintColor = .white
+            flagIcon.contentMode = .scaleAspectFit
+            flagIcon.widthAnchor.constraint(equalToConstant: 12).isActive = true
+            flagIcon.heightAnchor.constraint(equalToConstant: 12).isActive = true
+            chipStack.addArrangedSubview(flagIcon)
+        }
+
         lblStepFor.font = .systemFont(ofSize: 13, weight: .medium)
         lblStepFor.textColor = .white
         lblStepFor.numberOfLines = 1
         lblStepFor.translatesAutoresizingMaskIntoConstraints = false
-        chip.addSubview(lblStepFor)
+        chipStack.addArrangedSubview(lblStepFor)
 
-        container.addSubview(lbl)
-        container.addSubview(chip)
+        chip.addSubview(chipStack)
+        box.addSubview(stepForLbl)
+        box.addSubview(chip)
 
         NSLayoutConstraint.activate([
-            lbl.topAnchor.constraint(equalTo: container.topAnchor),
-            lbl.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            stepForLbl.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 12),
+            stepForLbl.centerYAnchor.constraint(equalTo: box.centerYAnchor),
 
-            chip.topAnchor.constraint(equalTo: lbl.bottomAnchor, constant: 6),
-            chip.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            chip.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            chip.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -12),
+            chip.centerYAnchor.constraint(equalTo: box.centerYAnchor),
             chip.heightAnchor.constraint(equalToConstant: 28),
 
-            lblStepFor.leadingAnchor.constraint(equalTo: chip.leadingAnchor, constant: 12),
-            lblStepFor.trailingAnchor.constraint(equalTo: chip.trailingAnchor, constant: -12),
-            lblStepFor.centerYAnchor.constraint(equalTo: chip.centerYAnchor)
+            chipStack.leadingAnchor.constraint(equalTo: chip.leadingAnchor, constant: 10),
+            chipStack.trailingAnchor.constraint(equalTo: chip.trailingAnchor, constant: -10),
+            chipStack.centerYAnchor.constraint(equalTo: chip.centerYAnchor)
         ])
 
-        return container
+        return box
     }
 
     private func buildAlertPairRow() -> UIView {
@@ -452,7 +486,7 @@ class UpdateStepVC: UIViewController {
 
     // MARK: - Sub-Steps Card
     private func buildSubStepsCard(substeps: [StepItem]) -> UIView {
-        let (card, body) = buildSectionCard(title: "Sub Steps")
+        let (card, body) = buildSectionCard(title: "Sub Step List")
 
         let stack = UIStackView()
         stack.axis = .vertical
@@ -509,9 +543,9 @@ class UpdateStepVC: UIViewController {
         // Status chip
         let statusChip = UILabel()
         statusChip.text = subStep.statusLabel
-        statusChip.font = .systemFont(ofSize: 10)
-        statusChip.textColor = tealColor
-        statusChip.backgroundColor = tealColor.withAlphaComponent(0.12)
+        statusChip.font = .systemFont(ofSize: 10, weight: .medium)
+        statusChip.textColor = UIColor(red: 0.3, green: 0.3, blue: 0.3, alpha: 1)
+        statusChip.backgroundColor = UIColor(red: 0.9, green: 0.9, blue: 0.9, alpha: 1)
         statusChip.layer.cornerRadius = 8
         statusChip.clipsToBounds = true
         statusChip.textAlignment = .center
@@ -547,15 +581,26 @@ class UpdateStepVC: UIViewController {
         deleteBtn.addTarget(self, action: #selector(tappedDeleteSubStep(_:)), for: .touchUpInside)
 
         // Due date row
-        let dueLbl = UILabel()
-        if let formatted = subStep.formattedDueDate.isEmpty ? nil : subStep.formattedDueDate {
-            dueLbl.text = "  \(formatted)"
-        } else {
-            dueLbl.text = "  —"
+        let dueStack = UIStackView()
+        dueStack.axis = .horizontal
+        dueStack.spacing = 4
+        dueStack.alignment = .center
+        dueStack.translatesAutoresizingMaskIntoConstraints = false
+
+        if #available(iOS 13.0, *) {
+            let calIcon = UIImageView(image: UIImage(systemName: "calendar"))
+            calIcon.tintColor = UIColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1)
+            calIcon.contentMode = .scaleAspectFit
+            calIcon.widthAnchor.constraint(equalToConstant: 12).isActive = true
+            calIcon.heightAnchor.constraint(equalToConstant: 12).isActive = true
+            dueStack.addArrangedSubview(calIcon)
         }
+
+        let dueLbl = UILabel()
+        dueLbl.text = formatSubStepDueDate(subStep.dueAt)
         dueLbl.font = .systemFont(ofSize: 11)
         dueLbl.textColor = UIColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1)
-        dueLbl.translatesAutoresizingMaskIntoConstraints = false
+        dueStack.addArrangedSubview(dueLbl)
 
         // Divider
         let divider = UIView()
@@ -580,7 +625,8 @@ class UpdateStepVC: UIViewController {
         row2.axis = .horizontal; row2.distribution = .fillEqually
         row2.addArrangedSubview(makeSubStepMetaColumn(title: "Calendar",    value: calLabel))
         row2.addArrangedSubview(makeSubStepMetaColumn(title: "Hashtag",     value: subStep.hashtag.flatMap { $0.isEmpty ? nil : $0 } ?? "—"))
-        row2.addArrangedSubview(makeSubStepMetaColumn(title: "Attachments", value: "\(subStep.attachments?.count ?? 0)"))
+        let attCount = subStep.attachments?.count ?? 0
+        row2.addArrangedSubview(makeSubStepMetaColumn(title: "Attachments", value: attCount > 0 ? "\(attCount)" : "—"))
 
         let metaStack = UIStackView()
         metaStack.axis = .vertical
@@ -590,7 +636,7 @@ class UpdateStepVC: UIViewController {
         metaStack.addArrangedSubview(row2)
 
         // Assemble
-        [accentBar, indexLbl, nameLbl, statusChip, editBtn, deleteBtn, dueLbl, divider, metaStack].forEach {
+        [accentBar, indexLbl, nameLbl, statusChip, editBtn, deleteBtn, dueStack, divider, metaStack].forEach {
             card.addSubview($0)
         }
 
@@ -622,11 +668,11 @@ class UpdateStepVC: UIViewController {
             nameLbl.leadingAnchor.constraint(equalTo: indexLbl.trailingAnchor, constant: 8),
             nameLbl.trailingAnchor.constraint(lessThanOrEqualTo: statusChip.leadingAnchor, constant: -6),
 
-            dueLbl.topAnchor.constraint(equalTo: indexLbl.bottomAnchor, constant: 6),
-            dueLbl.leadingAnchor.constraint(equalTo: accentBar.trailingAnchor, constant: 10),
-            dueLbl.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -10),
+            dueStack.topAnchor.constraint(equalTo: indexLbl.bottomAnchor, constant: 6),
+            dueStack.leadingAnchor.constraint(equalTo: accentBar.trailingAnchor, constant: 10),
+            dueStack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -10),
 
-            divider.topAnchor.constraint(equalTo: dueLbl.bottomAnchor, constant: 8),
+            divider.topAnchor.constraint(equalTo: dueStack.bottomAnchor, constant: 8),
             divider.leadingAnchor.constraint(equalTo: accentBar.trailingAnchor, constant: 10),
             divider.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -10),
             divider.heightAnchor.constraint(equalToConstant: 1),
@@ -819,7 +865,7 @@ class UpdateStepVC: UIViewController {
 
     // MARK: - User Card
     private func buildUserCard() -> UIView {
-        let (card, body) = buildSectionCard(title: "Assign User")
+        let (card, body) = buildSectionCard(title: "Assign user")
 
         usersScrollView.showsHorizontalScrollIndicator = false
         usersScrollView.translatesAutoresizingMaskIntoConstraints = false
@@ -910,11 +956,7 @@ class UpdateStepVC: UIViewController {
                 tvDescription.textColor = darkTextColor
                 isDescPlaceholder = false
             }
-            let rawHashtag = step.hashtag ?? ""
-            hashtags = rawHashtag.components(separatedBy: CharacterSet(charactersIn: ", "))
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty && $0 != "#" }
-            rebuildHashtagChips()
+            txtHashtag.text = step.hashtag ?? ""
             selectedStatusApi = step.status ?? "pending"
             btnStatus.setTitle(step.statusLabel, for: .normal)
             btnStatus.setTitleColor(darkTextColor, for: .normal)
@@ -1383,27 +1425,6 @@ class UpdateStepVC: UIViewController {
         return row
     }
 
-    // MARK: - Toast
-    private func showToast(_ message: String) {
-        let toast = UILabel()
-        toast.text = message
-        toast.textAlignment = .center
-        toast.font = .systemFont(ofSize: 14)
-        toast.textColor = .white
-        toast.backgroundColor = UIColor.black.withAlphaComponent(0.75)
-        toast.layer.cornerRadius = 20
-        toast.clipsToBounds = true
-        toast.numberOfLines = 0
-        toast.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(toast)
-        NSLayoutConstraint.activate([
-            toast.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
-            toast.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
-            toast.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
-            toast.heightAnchor.constraint(greaterThanOrEqualToConstant: 40)
-        ])
-        UIView.animate(withDuration: 0.3, delay: 2.0, options: .curveEaseOut) { toast.alpha = 0 } completion: { _ in toast.removeFromSuperview() }
-    }
 
     // MARK: - Layout Helpers
     private var placeholderColor: UIColor { UIColor(red: 0.67, green: 0.67, blue: 0.67, alpha: 1) }
@@ -1522,10 +1543,7 @@ class UpdateStepVC: UIViewController {
     }
 
     private func hashtagsString() -> String {
-        let pending = (txtHashtag.text ?? "").trimmingCharacters(in: .whitespaces)
-            .components(separatedBy: " ").filter { !$0.isEmpty }
-        let all = hashtags + pending.map { $0.hasPrefix("#") ? String($0.dropFirst()) : $0 }
-        return all.map { "#\($0)" }.joined(separator: " ")
+        return txtHashtag.text?.trimmingCharacters(in: .whitespaces) ?? ""
     }
 
     private func makeTextField(_ field: UITextField, placeholder: String) -> UITextField {
@@ -1609,6 +1627,21 @@ class UpdateStepVC: UIViewController {
         let fmt = DateFormatter()
         fmt.dateFormat = "MMM d, yyyy h:mm a"
         return fmt.string(from: date)
+    }
+
+    private func formatSubStepDueDate(_ dueAt: String?) -> String {
+        guard let dueAt = dueAt, !dueAt.isEmpty else { return "—" }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var date = iso.date(from: dueAt)
+        if date == nil {
+            iso.formatOptions = [.withInternetDateTime]
+            date = iso.date(from: dueAt)
+        }
+        guard let d = date else { return dueAt }
+        let fmt = DateFormatter()
+        fmt.dateFormat = "MMM d, yyyy h:mm a"
+        return fmt.string(from: d)
     }
 }
 

@@ -47,7 +47,7 @@ class AddAttachmentVM {
     var statusList: [MasterStatus] = []
     
     func getGeneralList() {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .get,
             url: .getGeneral,
@@ -85,7 +85,7 @@ class AddAttachmentVM {
     }
     
     func getLockUp() {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .get,
             url: .getLookups,
@@ -141,7 +141,7 @@ class AddAttachmentVM {
         fileName: String,
         mimeType: String?
     ) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
 
         // Prepare parameters
         var params: [String: String] = [

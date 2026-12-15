@@ -887,28 +887,6 @@ class CalendarEventsVC: UIViewController {
         btnFilter.setTitle(count > 0 ? "Filter (\(count))" : "Filter", for: .normal)
     }
 
-    // MARK: - Toast
-
-    private func showToast(_ message: String) {
-        let toast = UILabel()
-        toast.text = message
-        toast.textAlignment = .center
-        toast.font = UIFont.systemFont(ofSize: 14)
-        toast.textColor = .white
-        toast.backgroundColor = UIColor.black.withAlphaComponent(0.75)
-        toast.layer.cornerRadius = 20
-        toast.clipsToBounds = true
-        toast.numberOfLines = 0
-        view.addSubview(toast)
-        toast.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            toast.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
-            toast.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
-            toast.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
-            toast.heightAnchor.constraint(greaterThanOrEqualToConstant: 40)
-        ])
-        UIView.animate(withDuration: 0.3, delay: 2.0, options: .curveEaseOut) { toast.alpha = 0 } completion: { _ in toast.removeFromSuperview() }
-    }
 
     // MARK: - Color helper
 

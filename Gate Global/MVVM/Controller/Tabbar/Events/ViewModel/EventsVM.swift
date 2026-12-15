@@ -28,19 +28,15 @@ class EventsVM {
     private var isLoading = false
     private var currentSearch: String?
     private var currentEventType: String?
-    private var currentPathId: Int?
-    private var currentTrackId: Int?
-    private var currentDestinationId: Int?
+    private var currentFilter: EventFilter = .empty
 
     var canLoadMore: Bool { !isLoading && currentPage < lastPage }
 
     /// Resets to page 1 and fetches fresh data.
-    func fetchEvents(search: String? = nil, eventType: String? = nil, pathId: Int? = nil, trackId: Int? = nil, destinationId: Int? = nil) {
+    func fetchEvents(search: String? = nil, eventType: String? = nil, filter: EventFilter = .empty) {
         currentSearch = search
         currentEventType = eventType
-        currentPathId = pathId
-        currentTrackId = trackId
-        currentDestinationId = destinationId
+        currentFilter = filter
         currentPage = 0
         lastPage = 1
         events = []
@@ -59,10 +55,13 @@ class EventsVM {
         var params: [String: Any] = ["page": page]
         if let search = currentSearch, !search.isEmpty { params["search"] = search }
         if let type = currentEventType, !type.isEmpty { params["event_type"] = type }
-        if let id = currentPathId { params["path_id"] = id }
-        if let id = currentTrackId { params["track_id"] = id }
-        if let id = currentDestinationId { params["destination_id"] = id }
-        if page == 1 { APIClient.sharedInstance.showIndicaor() }
+        if let id = currentFilter.pathId { params["path_id"] = id }
+        if let id = currentFilter.trackId { params["track_id"] = id }
+        if let id = currentFilter.destinationId { params["destination_id"] = id }
+        if let s = currentFilter.status, !s.isEmpty { params["status"] = s }
+        if let f = currentFilter.from, !f.isEmpty { params["from"] = f }
+        if let t = currentFilter.to, !t.isEmpty { params["to"] = t }
+        if page == 1 { APIClient.sharedInstance.showIndicator() }
         APIClient.sharedInstance.request(
             method: .get,
             url: .events,
@@ -95,7 +94,7 @@ class EventsVM {
     }
 
     func deleteEvent(eventId: Int) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .delete,
             url: .events,
@@ -121,7 +120,7 @@ class EventsVM {
     /// Fetches the signed-in user's ballot for a Vote event.
     /// Opens EventVoteVC on success.
     func fetchBallot(eventId: Int) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .get,
             url: .events,
@@ -151,7 +150,7 @@ class EventsVM {
 
     /// Fetches the full event detail including vote results.
     func fetchEventDetail(eventId: Int) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .get,
             url: .events,

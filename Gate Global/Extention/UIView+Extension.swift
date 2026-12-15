@@ -101,13 +101,13 @@ extension UIViewController
     func setUpMakeToast(msg: String)
     {
         setUpHideMakeToast()
-        
+
         self.view.makeToast(msg)
         let windows = UIApplication.shared.windows
         windows.last?.makeToast(msg)
     }
 
-    
+
     func setUpHideMakeToast()
     {
         self.view.hideToast()
@@ -115,6 +115,32 @@ extension UIViewController
         windows.last?.hideToast()
     }
 
+    /// Shows a brief black toast label at the bottom of the screen.
+    /// - Parameter bottomOffset: Distance above the safe area bottom. Use -90 when a custom tab bar is visible.
+    func showToast(_ message: String, bottomOffset: CGFloat = -20) {
+        let toast = UILabel()
+        toast.text = message
+        toast.textAlignment = .center
+        toast.font = UIFont.systemFont(ofSize: 14)
+        toast.textColor = .white
+        toast.backgroundColor = UIColor.black.withAlphaComponent(0.75)
+        toast.layer.cornerRadius = 20
+        toast.clipsToBounds = true
+        toast.numberOfLines = 0
+        toast.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(toast)
+        NSLayoutConstraint.activate([
+            toast.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
+            toast.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
+            toast.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: bottomOffset),
+            toast.heightAnchor.constraint(greaterThanOrEqualToConstant: 40),
+        ])
+        UIView.animate(withDuration: 0.3, delay: 2.0, options: .curveEaseOut) {
+            toast.alpha = 0
+        } completion: { _ in
+            toast.removeFromSuperview()
+        }
+    }
 }
 
 

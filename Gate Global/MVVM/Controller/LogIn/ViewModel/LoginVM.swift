@@ -17,7 +17,7 @@ class LoginVM {
     
     func callLoginAPI(email: String, password: String) {
         
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         
         let params: Parameters = [
             "email": email,

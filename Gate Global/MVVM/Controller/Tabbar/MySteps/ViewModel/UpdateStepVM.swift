@@ -12,7 +12,7 @@ class UpdateStepVM {
     var onDeleteSuccess: (() -> Void)?
 
     func createStep(params: [String: String], files: [MultipartFile]) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.uploadMultipart(
             urlString: .steps,
             method: "POST",
@@ -37,7 +37,7 @@ class UpdateStepVM {
     }
 
     func updateStep(stepId: Int, params: [String: Any]) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .put,
             url: .steps,
@@ -57,7 +57,7 @@ class UpdateStepVM {
     }
 
     func updateSubStep(subStepId: Int, params: [String: Any]) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .put,
             url: .substeps,
@@ -77,7 +77,7 @@ class UpdateStepVM {
     }
 
     func deleteSubStep(subStepId: Int) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .delete,
             url: .substeps,
@@ -97,7 +97,7 @@ class UpdateStepVM {
     }
 
     func deleteStep(stepId: Int) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .delete,
             url: .steps,
@@ -117,7 +117,7 @@ class UpdateStepVM {
     }
 
     func createSubStep(parentId: Int, params: [String: Any]) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .post,
             url: .steps,

@@ -92,7 +92,7 @@ class CreatePathVM {
     var destination_id: Int = 0
     
     func getPathList() {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .get,
             url: .paths,
@@ -128,7 +128,7 @@ class CreatePathVM {
     }
     
     func getPathDetails() {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .get,
             url: .paths,
@@ -166,7 +166,7 @@ class CreatePathVM {
     }
     
     func createTrackName(name: String) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         
         let parameters: [String: Any] = [
             "path_id": pathId,
@@ -208,7 +208,7 @@ class CreatePathVM {
     }
     
     func createPathName(name: String) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         
         let parameters: [String: Any] = [
             "name": name
@@ -250,7 +250,7 @@ class CreatePathVM {
     }
     
     func createDestinations(name: String) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         
         let parameters: [String: Any] = [
             "track_id": self.track_id,
@@ -294,7 +294,7 @@ class CreatePathVM {
     
     func removeMember(userIds: Int, pathId: Int) {
 
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
 
         let params: [String: Any] = [
             "shareable_type": "path",
@@ -342,7 +342,7 @@ class CreatePathVM {
         parentFolderId: Int?,
         colorTagId: Int?
     ) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
 
         var params: [String: Any] = [
             "folderable_type": targetType,
@@ -401,7 +401,7 @@ class CreatePathVM {
         parentFolderId: Int?,
         colorTagId: Int?
     ) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
 
         var params: [String: Any] = [
             "name": name
@@ -453,7 +453,7 @@ class CreatePathVM {
 
     // MARK: - Delete Folder API
     func deleteFolder(folderId: Int) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
 
         APIClient.sharedInstance.request(
             method: .delete,
@@ -505,7 +505,7 @@ class CreatePathVM {
         fileName: String,
         mimeType: String?
     ) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
 
         var params: [String: String] = [
             "attachable_type": targetType,
@@ -581,7 +581,7 @@ class CreatePathVM {
 
     // MARK: - Delete Attachment API
     func deleteAttachment(attachmentId: Int) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
 
         APIClient.sharedInstance.request(
             method: .delete,
@@ -617,7 +617,7 @@ class CreatePathVM {
 
     // MARK: - Update Path
     func updatePath(pathId: Int, params: [String: Any]) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .put,
             url: .paths,
@@ -638,7 +638,7 @@ class CreatePathVM {
 
     // MARK: - Update Attachment
     func updateAttachment(attachmentId: Int, params: [String: Any]) {
-        APIClient.sharedInstance.showIndicaor()
+        APIClient.sharedInstance.showIndicator()
         APIClient.sharedInstance.request(
             method: .put,
             url: .attachments,

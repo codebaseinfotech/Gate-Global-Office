@@ -5,12 +5,12 @@
 //  Created by Poojagabani on 04/05/26.
 //
 
+import UIKit
+import SafariServices
+
 enum ActiveField {
     case pathType, trackName, destination
 }
-
-import UIKit
-import SafariServices
 
 class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigationControllerDelegate, AddAttachmentDelegate {
 
@@ -35,6 +35,8 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
     @IBOutlet weak var viewDestinationPopUp: PathNameListView!
     @IBOutlet weak var viewAddDestinationBtn: UIView!
     @IBOutlet weak var tblPathVault: UITableView!
+    @IBOutlet weak var heightConstPathVault: NSLayoutConstraint!
+    @IBOutlet weak var lblTrackVaultHeader: UILabel!
     @IBOutlet weak var collectionViewMembersList: UICollectionView! {
         didSet {
             collectionViewMembersList.register(UINib(nibName: "MembersListCVCell", bundle: nil), forCellWithReuseIdentifier: "MembersListCVCell")
@@ -66,12 +68,14 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
     @IBOutlet weak var lblNoSteps: UILabel!
     @IBOutlet weak var heightConstPathSteps: NSLayoutConstraint!
     @IBOutlet weak var heightConstStepsSection: NSLayoutConstraint!
+    @IBOutlet weak var viewAddStepBtn: UIView!
 
     // Path Events
     @IBOutlet weak var tblPathEvents: UITableView!
     @IBOutlet weak var lblNoEvents: UILabel!
     @IBOutlet weak var heightConstPathEvents: NSLayoutConstraint!
     @IBOutlet weak var heightConstEventsSection: NSLayoutConstraint!
+    @IBOutlet weak var viewAddEventBtn: UIView!
 
     var pathStepItems: [StepItem] = []
     var pathEventItems: [EventItem] = []
@@ -101,6 +105,8 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
         setupPathStepsTable()
         setupPathEventsTable()
         setUpUser()
+        styleActionButtons()
+        updateAddButtonsVisibility()
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -117,13 +123,10 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
     }
     
     @objc func addMemberSuccess(_ notification: Notification) {
-        
         if let id = notification.userInfo?["shareable_id"] as? Int {
-            print("🔥 Shareable ID:", id)
-            
-            // use id here
             self.createPathVM.pathId = id
             self.createPathVM.getPathDetails()
+            self.updateAddButtonsVisibility()
         }
     }
     
@@ -204,7 +207,7 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
         createPathVM.successCreatePath = {
             self.createPathVM.getPathList()
             self.createPathVM.getPathDetails()
-            
+            self.updateAddButtonsVisibility()
         }
         createPathVM.failureCreatePath = { msg in
             self.setUpMakeToast(msg: msg)
@@ -599,6 +602,7 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
                 createPathVM.track_id = 0  // Reset track when path changes
                 createPathVM.destination_id = 0  // Reset destination when path changes
                 createPathVM.getPathDetails()
+                updateAddButtonsVisibility()
 
             case .addNewTrack:
                 let trackDetails = createPathVM.pathDetails?.tracks?.first(where: { $0.id == id })
@@ -678,7 +682,6 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
         tblPathSteps.delegate = self
         tblPathSteps.separatorStyle = .none
         tblPathSteps.isScrollEnabled = false
-        updateStepsUI()
     }
 
     func setupPathEventsTable() {
@@ -686,28 +689,57 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
         tblPathEvents.delegate = self
         tblPathEvents.separatorStyle = .none
         tblPathEvents.isScrollEnabled = false
+    }
+
+    func styleActionButtons() {
+        let gold = UIColor.systemYellow
+        for view in [viewAddStepBtn, viewAddEventBtn] {
+            guard let v = view else { continue }
+            v.backgroundColor = gold
+            v.layer.cornerRadius = 20
+            v.layer.masksToBounds = true
+        }
+        // Update label colors for readability
+        for v in [viewAddStepBtn, viewAddEventBtn] {
+            v?.subviews.compactMap { $0 as? UILabel }.forEach {
+                $0.font = UIFont.boldSystemFont(ofSize: 14)
+                $0.textColor = UIColor(red: 0.18, green: 0.14, blue: 0.04, alpha: 1.0)
+            }
+        }
+    }
+
+    func updateAddButtonsVisibility() {
+        let hasPath = createPathVM.pathId > 0
+        viewAddStepBtn?.isHidden = !hasPath
+        viewAddEventBtn?.isHidden = !hasPath
+        updateStepsUI()
         updateEventsUI()
     }
 
     func updateStepsUI() {
+        let hasPath = createPathVM.pathId > 0
         let hasSteps = !pathStepItems.isEmpty
-        lblNoSteps?.isHidden = hasSteps
+        lblNoSteps?.isHidden = hasSteps || !hasPath
         tblPathSteps?.isHidden = !hasSteps
         let rowH: CGFloat = 80
         let tableH: CGFloat = hasSteps ? CGFloat(pathStepItems.count) * rowH : 0
         heightConstPathSteps?.constant = tableH
-        heightConstStepsSection?.constant = 150 + (hasSteps ? tableH : 0)
+        // No path: just header (60pt). Path+no steps: header+button+label (150pt). Path+steps: 150+tableH
+        let baseH: CGFloat = hasPath ? 150 : 60
+        heightConstStepsSection?.constant = baseH + (hasSteps ? tableH : 0)
         tblPathSteps?.reloadData()
     }
 
     func updateEventsUI() {
+        let hasPath = createPathVM.pathId > 0
         let hasEvents = !pathEventItems.isEmpty
-        lblNoEvents?.isHidden = hasEvents
+        lblNoEvents?.isHidden = hasEvents || !hasPath
         tblPathEvents?.isHidden = !hasEvents
         let rowH: CGFloat = 60
         let tableH: CGFloat = hasEvents ? CGFloat(pathEventItems.count) * rowH : 0
         heightConstPathEvents?.constant = tableH
-        heightConstEventsSection?.constant = 150 + (hasEvents ? tableH : 0)
+        let baseH: CGFloat = hasPath ? 150 : 60
+        heightConstEventsSection?.constant = baseH + (hasEvents ? tableH : 0)
         tblPathEvents?.reloadData()
     }
 
@@ -766,8 +798,8 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
     }
 
     func loadSampleVaultData() {
-        // Start with empty vault - data will be loaded from API
         vaultRootItems = []
+        lblTrackVaultHeader?.isHidden = true
         reloadVaultData()
     }
 
@@ -776,6 +808,7 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
         vaultRootItems = []
 
         guard let pathDetails = createPathVM.pathDetails else {
+            lblTrackVaultHeader?.isHidden = true
             reloadVaultData()
             return
         }
@@ -786,14 +819,10 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
         }
 
         // Add Track Vault section if there are tracks
-        if let tracks = pathDetails.tracks, !tracks.isEmpty {
-            let trackVaultHeader = PathVaultItem(
-                name: "TRACK VAULT",
-                type: .sectionHeader,
-                isSectionHeader: true
-            )
-            vaultRootItems.append(trackVaultHeader)
+        let hasTracks = (pathDetails.tracks?.count ?? 0) > 0
+        lblTrackVaultHeader?.isHidden = !hasTracks
 
+        if hasTracks, let tracks = pathDetails.tracks {
             for track in tracks {
                 let trackChildren = buildTrackChildren(track: track)
                 let trackItem = PathVaultItem(
@@ -999,6 +1028,10 @@ class CreatePathVC: UIViewController, UIImagePickerControllerDelegate, UINavigat
     func reloadVaultData() {
         vaultDisplayItems = vaultRootItems.flatMap { $0.flattenedItems() }
         tblPathVault?.reloadData()
+        let rowH: CGFloat = 50
+        let minH: CGFloat = 40
+        let contentH = max(minH, CGFloat(vaultDisplayItems.count) * rowH)
+        heightConstPathVault?.constant = contentH
     }
 
     func addVaultItem(_ item: PathVaultItem, to parent: PathVaultItem? = nil) {

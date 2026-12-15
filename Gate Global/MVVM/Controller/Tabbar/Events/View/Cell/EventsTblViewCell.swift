@@ -64,8 +64,14 @@ class EventsTblViewCell: UITableViewCell {
 
         // Chips — tight content hugging so background fits text only
         // Also add min height so vertical padding matches Android paddingVertical="2dp"
-        for chip in [lblEventType, lblStatus, lblTime, lblScope] {
-            chip?.layer.cornerRadius = 10
+        // Corner radii match Android drawables:
+        //   bg_event_chip_gray (type, time) = 8dp
+        //   bg_event_status_chip (status)   = 12dp
+        let chipRadii: [(UILabel?, CGFloat)] = [
+            (lblEventType, 8), (lblStatus, 12), (lblTime, 8), (lblScope, 4)
+        ]
+        for (chip, radius) in chipRadii {
+            chip?.layer.cornerRadius = radius
             chip?.layer.masksToBounds = true
             chip?.setContentHuggingPriority(.required, for: .horizontal)
             chip?.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -302,11 +308,11 @@ class EventsTblViewCell: UITableViewCell {
         // Color dot
         viewColorDot.backgroundColor = UIColor(hex: event.color ?? "") ?? tealColor
 
-        // Event type chip
-        let typeText = (event.eventType ?? "").capitalized
+        // Event type chip (Android bg_event_chip_gray = #EEF0F2, 8dp corners)
+        let typeText = event.eventType ?? ""
         lblEventType.text = " \(typeText) "
         lblEventType.font = UIFont.systemFont(ofSize: 11)
-        lblEventType.backgroundColor = UIColor(red: 0.906, green: 0.906, blue: 0.906, alpha: 1)
+        lblEventType.backgroundColor = UIColor(hex: "EEF0F2") ?? UIColor(red: 0.933, green: 0.941, blue: 0.949, alpha: 1)
         lblEventType.textColor = UIColor(red: 0.25, green: 0.25, blue: 0.25, alpha: 1)
         lblEventType.isHidden = typeText.isEmpty
 
@@ -338,7 +344,7 @@ class EventsTblViewCell: UITableViewCell {
         lblTime.font = UIFont.systemFont(ofSize: 11)
         if event.dueDate?.isAllDay == true {
             lblTime.text = " All Day "
-            lblTime.backgroundColor = UIColor(red: 0.9, green: 0.9, blue: 0.9, alpha: 1)
+            lblTime.backgroundColor = UIColor(hex: "EEF0F2") ?? UIColor(red: 0.933, green: 0.941, blue: 0.949, alpha: 1)
             lblTime.textColor = .black
             lblTime.isHidden = false
         } else {
@@ -347,7 +353,7 @@ class EventsTblViewCell: UITableViewCell {
                 lblTime.isHidden = true
             } else {
                 lblTime.text = " \(timeStr) "
-                lblTime.backgroundColor = UIColor(red: 0.9, green: 0.9, blue: 0.9, alpha: 1)
+                lblTime.backgroundColor = UIColor(hex: "EEF0F2") ?? UIColor(red: 0.933, green: 0.941, blue: 0.949, alpha: 1)
                 lblTime.textColor = .black
                 lblTime.isHidden = false
             }

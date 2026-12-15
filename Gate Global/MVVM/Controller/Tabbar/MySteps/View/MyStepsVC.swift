@@ -8,6 +8,7 @@ import UIKit
 class MyStepsVC: UIViewController {
 
     @IBOutlet weak var tblViewMySteps: UITableView!
+    @IBOutlet weak var viewFilterContainer: UIView!
     @IBOutlet weak var lblTabHome: UILabel!
     @IBOutlet weak var lblTabEvents: UILabel!
     @IBOutlet weak var lblTabSteps: UILabel!
@@ -32,6 +33,21 @@ class MyStepsVC: UIViewController {
         let (w, i) = installAndroidHeader(sideMenuAction: #selector(clickedSideMenu(_:)))
         pgWelcomeLbl = w
         pgInitialsLbl = i
+        setupFilterLabel()
+    }
+
+    private func setupFilterLabel() {
+        let lbl = UILabel()
+        lbl.text = "Filter"
+        lbl.font = .systemFont(ofSize: 12)
+        lbl.textColor = UIColor(red: 0.373, green: 0.325, blue: 0.129, alpha: 1)
+        lbl.isUserInteractionEnabled = false
+        lbl.translatesAutoresizingMaskIntoConstraints = false
+        viewFilterContainer.addSubview(lbl)
+        NSLayoutConstraint.activate([
+            lbl.leadingAnchor.constraint(equalTo: viewFilterContainer.leadingAnchor, constant: 28),
+            lbl.centerYAnchor.constraint(equalTo: viewFilterContainer.centerYAnchor)
+        ])
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -75,64 +91,34 @@ class MyStepsVC: UIViewController {
 
         viewModel.onError = { [weak self] message in
             DispatchQueue.main.async {
-                self?.showToast(message)
+                self?.showToast(message, bottomOffset: -90)
             }
         }
 
         viewModel.onStatusUpdateSuccess = { [weak self] message in
             DispatchQueue.main.async {
-                self?.showToast(message.isEmpty ? "Step status updated successfully." : message)
+                self?.showToast(message.isEmpty ? "Step status updated successfully." : message, bottomOffset: -90)
                 self?.viewModel.fetchSteps()
             }
         }
     }
 
-    private func showToast(_ message: String) {
-        let toast = UILabel()
-        toast.text = message
-        toast.textAlignment = .center
-        toast.font = UIFont.systemFont(ofSize: 14)
-        toast.textColor = .white
-        toast.backgroundColor = UIColor.black.withAlphaComponent(0.75)
-        toast.layer.cornerRadius = 20
-        toast.clipsToBounds = true
-        toast.numberOfLines = 0
-
-        view.addSubview(toast)
-        toast.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            toast.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
-            toast.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
-            toast.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -90),
-            toast.heightAnchor.constraint(greaterThanOrEqualToConstant: 40)
-        ])
-
-        UIView.animate(withDuration: 0.3, delay: 2.0, options: .curveEaseOut, animations: {
-            toast.alpha = 0
-        }, completion: { _ in
-            toast.removeFromSuperview()
-        })
-    }
 
     // MARK: - Tab actions
     @IBAction func clickedHomeTab(_ sender: Any) {
-        let vc = HomeVC()
-        self.navigationController?.pushViewController(vc, animated: false)
+        navigationController?.setViewControllers([HomeVC()], animated: false)
     }
 
     @IBAction func clickedStepsTab(_ sender: Any) {
-        let vc = MyStepsVC()
-        self.navigationController?.pushViewController(vc, animated: false)
+        // Already on Steps
     }
 
     @IBAction func clickedPathTab(_ sender: Any) {
-        let vc = PathActivitiesVC()
-        self.navigationController?.pushViewController(vc, animated: false)
+        navigationController?.setViewControllers([PathActivitiesVC()], animated: false)
     }
 
     @IBAction func clickedMessageTab(_ sender: Any) {
-        let vc = EventsVC()
-        self.navigationController?.pushViewController(vc, animated: false)
+        navigationController?.setViewControllers([EventsVC()], animated: false)
     }
 
     @IBAction func clickedSideMenu(_ sender: Any) {
@@ -148,10 +134,10 @@ extension MyStepsVC: UITableViewDelegate, UITableViewDataSource {
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(
+        guard let cell = tableView.dequeueReusableCell(
             withIdentifier: "MyStepsTblViewCell",
             for: indexPath
-        ) as! MyStepsTblViewCell
+        ) as? MyStepsTblViewCell else { return UITableViewCell() }
 
         let step = steps[indexPath.row]
         cell.configure(with: step)
