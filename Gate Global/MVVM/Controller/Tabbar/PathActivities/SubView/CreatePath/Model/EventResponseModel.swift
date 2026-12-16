@@ -83,12 +83,15 @@ struct EventAttachmentItem: Codable {
     let documentName: String?
     let mimeType: String?
     let url: String?
+    let size: Int?
+    let sourceAttachmentId: Int?  // non-nil = vault/internal, nil = external uploaded file
 
     enum CodingKeys: String, CodingKey {
-        case id, url
+        case id, url, size
         case fileName = "file_name"
         case documentName = "document_name"
         case mimeType = "mime_type"
+        case sourceAttachmentId = "source_attachment_id"
     }
 }
 
@@ -364,6 +367,9 @@ struct EventDetailFull: Codable {
     let canEdit: Bool?
     let createdBy: Int?
     let scope: EventScope?
+    let pathId: Int?         // top-level path_id (Android pattern)
+    let trackId: Int?        // top-level track_id
+    let destinationId: Int?  // top-level destination_id
     let dueDate: EventDueDate?
     let meeting: EventMeetingDetail?
     let repeatFrequency: String?
@@ -381,6 +387,9 @@ struct EventDetailFull: Codable {
         case colorTagKey = "color_tag_key"
         case canEdit = "can_edit"
         case createdBy = "created_by"
+        case pathId = "path_id"
+        case trackId = "track_id"
+        case destinationId = "destination_id"
         case dueDate = "due_date"
         case repeatFrequency = "repeat_frequency"
         case alert1Minutes = "alert_1_minutes"
@@ -406,4 +415,48 @@ struct EventVoteSchedule: Codable {
         case startsAt = "starts_at"
         case endsAt = "ends_at"
     }
+}
+
+// MARK: - Event Scope Users (GET /v1/events/users)
+// API returns: { success, message, data: [ {id, name, email}, ... ] }
+
+struct EventScopeUsersResponse: Codable {
+    let success: Bool?
+    let message: String?
+    let data: EventScopeUsersData?
+
+    // Also decode direct-array variant: data: [EventScopeUser]
+    private enum CodingKeys: String, CodingKey { case success, message, data }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        success = try? c.decode(Bool.self, forKey: .success)
+        message = try? c.decode(String.self, forKey: .message)
+        // Try wrapper first, then direct array
+        if let wrapped = try? c.decode(EventScopeUsersData.self, forKey: .data) {
+            data = wrapped
+        } else if let direct = try? c.decode([EventScopeUser].self, forKey: .data) {
+            data = EventScopeUsersData(users: direct)
+        } else {
+            data = nil
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try? c.encode(success, forKey: .success)
+        try? c.encode(message, forKey: .message)
+        try? c.encode(data, forKey: .data)
+    }
+}
+
+struct EventScopeUsersData: Codable {
+    let users: [EventScopeUser]?
+    init(users: [EventScopeUser]?) { self.users = users }
+}
+
+struct EventScopeUser: Codable {
+    let id: Int?
+    let name: String?
+    let email: String?
 }

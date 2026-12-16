@@ -1220,7 +1220,7 @@ class UpdateStepVC: UIViewController {
     @objc private func tappedAddUser() {
         let sheet = AddUserBottomSheetVC()
         sheet.preSelectedUserIds = selectedUsers.compactMap { $0.userId }
-        sheet.onUsersSelected = { [weak self] users in
+        sheet.onUsersSelected = { [weak self] users, _ in
             self?.selectedUsers = users
             self?.refreshUserCircles()
         }

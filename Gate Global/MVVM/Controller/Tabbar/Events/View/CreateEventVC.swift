@@ -152,7 +152,9 @@ class CreateEventVC: UIViewController {
     // Attachments — server-saved (detail mode, loaded from API)
     private var externalAttachmentIds: [Int] = []
     private var vaultAttachmentIds: [Int] = []
-    private var eventPathId: Int?   // path ID resolved from scope (used for vault picker in detail mode)
+    private var eventPathId: Int?          // resolved from scope
+    private var eventTrackId: Int?
+    private var eventDestinationId: Int?
 
     // Locally picked files (not yet uploaded — sent in create/update POST)
     private var selectedExternalFiles: [(tag: Int, file: MultipartFile)] = []
@@ -1221,9 +1223,9 @@ class CreateEventVC: UIViewController {
         ])
         stack.addArrangedSubview(inputRow)
 
-        emailChipsStack.axis = .horizontal
+        emailChipsStack.axis = .vertical
         emailChipsStack.spacing = 6
-        emailChipsStack.alignment = .center
+        emailChipsStack.alignment = .fill
         stack.addArrangedSubview(emailChipsStack)
 
         return stack
@@ -1484,15 +1486,15 @@ class CreateEventVC: UIViewController {
             stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16)
         ])
 
-        stack.addArrangedSubview(attachmentLabel(icon: "icloud.and.arrow.up", text: "External"))
-        stack.addArrangedSubview(uploadZone(icon: "icloud.and.arrow.up", label: "Select file from local system", action: #selector(tappedExternalFile)))
+        stack.addArrangedSubview(attachmentLabel(icon: "ic_cloud_upload_outline", text: "External"))
+        stack.addArrangedSubview(uploadZone(icon: "ic_cloud_upload_outline", label: "Select file from local system", action: #selector(tappedExternalFile)))
 
         externalAttachmentsStack.axis = .vertical
         externalAttachmentsStack.spacing = 6
         stack.addArrangedSubview(externalAttachmentsStack)
 
-        stack.addArrangedSubview(attachmentLabel(icon: "folder", text: "Internal"))
-        stack.addArrangedSubview(uploadZone(icon: "folder", label: "Select from Path Vault", action: #selector(tappedVaultFile), tint: goldColor))
+        stack.addArrangedSubview(attachmentLabel(icon: "ic_folder_outline", text: "Internal"))
+        stack.addArrangedSubview(uploadZone(icon: "ic_folder_outline", label: "Select from Path Vault", action: #selector(tappedVaultFile), tint: goldColor))
 
         vaultAttachmentsStack.axis = .vertical
         vaultAttachmentsStack.spacing = 6
@@ -1503,8 +1505,9 @@ class CreateEventVC: UIViewController {
 
     private func uploadZone(icon: String, label: String, action: Selector, tint: UIColor? = nil) -> UIView {
         let isInternal = tint != nil
-        let borderColor = isInternal ? goldColor : UIColor(white: 0.70, alpha: 1.0)
-        let bgColor = isInternal ? goldColor.withAlphaComponent(0.06) : fieldBg
+        // Android: external bg #F8F8F8 / border #CCCCCC, internal bg #FFFBEE / border #E5C850
+        let borderColor = isInternal ? goldColor : UIColor(red: 0.8, green: 0.8, blue: 0.8, alpha: 1) // #CCCCCC
+        let bgColor = isInternal ? UIColor(red: 1.0, green: 0.984, blue: 0.933, alpha: 1) : UIColor(red: 0.973, green: 0.973, blue: 0.973, alpha: 1) // #FFFBEE / #F8F8F8
 
         let dashed = CAShapeLayer()
         dashed.strokeColor = borderColor.cgColor
@@ -1514,12 +1517,13 @@ class CreateEventVC: UIViewController {
 
         let wrapper = UploadZoneView(dashed: dashed, borderColor: borderColor)
         wrapper.backgroundColor = bgColor
-        wrapper.layer.cornerRadius = 8
+        wrapper.layer.cornerRadius = 10 // Android: 10dp corners
         wrapper.layer.masksToBounds = true
         wrapper.heightAnchor.constraint(equalToConstant: 92).isActive = true
 
-        let img = UIImageView(image: UIImage(systemName: icon))
-        img.tintColor = tint ?? grayText
+        let image = (UIImage(named: icon) ?? UIImage(systemName: icon))?.withRenderingMode(.alwaysTemplate)
+        let img = UIImageView(image: image)
+        img.tintColor = tint ?? grayText // internal: goldColor (#E5C850), external: gray (#898989)
         img.contentMode = .scaleAspectFit
         img.translatesAutoresizingMaskIntoConstraints = false
         img.widthAnchor.constraint(equalToConstant: 24).isActive = true
@@ -1528,7 +1532,7 @@ class CreateEventVC: UIViewController {
         let lbl = UILabel()
         lbl.text = label
         lbl.font = UIFont.systemFont(ofSize: 13)
-        lbl.textColor = isInternal ? goldColor : grayText
+        lbl.textColor = grayText // Android: colorGrayMedium #898989 for BOTH external and internal
         lbl.translatesAutoresizingMaskIntoConstraints = false
 
         wrapper.addSubview(img)
@@ -1546,22 +1550,42 @@ class CreateEventVC: UIViewController {
         return wrapper
     }
 
+    // Android FileIconResolver logic ported to iOS
+    private func fileIconName(for fileName: String) -> String {
+        let ext = (fileName as NSString).pathExtension.lowercased()
+        switch ext {
+        case "jpg","jpeg","png","gif","bmp","webp","heic","svg": return "ic_file_image"
+        case "mp4","mkv","mov","avi","wmv","flv","webm","3gp","m4v": return "ic_file_video"
+        case "mp3","wav","aac","ogg","flac","m4a","wma": return "ic_file_audio"
+        case "pdf": return "ic_file_pdf"
+        case "doc","docx","txt","rtf","odt": return "ic_file_doc"
+        case "xls","xlsx","csv","ods": return "ic_file_sheet"
+        case "ppt","pptx","odp": return "ic_file_slide"
+        case "html","htm","xml","json","js","ts","kt","java","py","c","cpp","cs","php","css","sh": return "ic_file_code"
+        case "zip","rar","7z","tar","gz": return "ic_file_archive"
+        default: return "ic_file"
+        }
+    }
+
     private func addAttachmentRow(name: String, attachmentId: Int, isVault: Bool, size: Int? = nil) {
         let row = UIView()
 
-        let icon = UIImageView(image: UIImage(systemName: "doc.fill"))
-        icon.tintColor = tealColor
+        // Android: file type icon, 24dp, no tint override (colors baked in SVG)
+        let icon = UIImageView(image: UIImage(named: fileIconName(for: name)))
         icon.contentMode = .scaleAspectFit
         icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.widthAnchor.constraint(equalToConstant: 20).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 20).isActive = true
+        icon.widthAnchor.constraint(equalToConstant: 24).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 24).isActive = true
 
+        // Android: colorDarkText #212529, 13sp, ellipsize middle
         let lbl = UILabel()
         lbl.text = name
         lbl.font = UIFont.systemFont(ofSize: 13)
-        lbl.textColor = darkText
+        lbl.textColor = UIColor(red: 0.129, green: 0.145, blue: 0.161, alpha: 1) // #212529
+        lbl.lineBreakMode = .byTruncatingMiddle
         lbl.translatesAutoresizingMaskIntoConstraints = false
 
+        // Android: colorGrayMedium #898989, 12sp
         let sizeLbl = UILabel()
         if let s = size {
             if s < 1024 { sizeLbl.text = "\(s) B" }
@@ -1569,16 +1593,19 @@ class CreateEventVC: UIViewController {
             else { sizeLbl.text = String(format: "%.1f MB", Double(s) / (1024 * 1024)) }
         }
         sizeLbl.font = UIFont.systemFont(ofSize: 12)
-        sizeLbl.textColor = grayText
+        sizeLbl.textColor = grayText // #898989
         sizeLbl.translatesAutoresizingMaskIntoConstraints = false
         sizeLbl.setContentHuggingPriority(.required, for: .horizontal)
+        sizeLbl.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        let removeBtn = UIButton(type: .system)
-        removeBtn.setImage(UIImage(systemName: "trash.fill"), for: .normal)
-        removeBtn.tintColor = UIColor.systemRed
+        // Android: ic_trash tinted colorError #E53935, 34dp touch target (20dp icon with 7dp padding)
+        let removeBtn = UIButton(type: .custom)
+        removeBtn.setImage(UIImage(named: "ic_trash")?.withRenderingMode(.alwaysTemplate), for: .normal)
+        removeBtn.tintColor = UIColor(red: 0.898, green: 0.224, blue: 0.208, alpha: 1) // #E53935
         removeBtn.translatesAutoresizingMaskIntoConstraints = false
-        removeBtn.widthAnchor.constraint(equalToConstant: 22).isActive = true
-        removeBtn.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        removeBtn.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        removeBtn.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        removeBtn.imageEdgeInsets = UIEdgeInsets(top: 7, left: 7, bottom: 7, right: 7)
         removeBtn.tag = attachmentId
         removeBtn.addTarget(self,
             action: isVault ? #selector(removeVaultAttachment(_:)) : #selector(removeExternalAttachment(_:)),
@@ -1588,15 +1615,16 @@ class CreateEventVC: UIViewController {
         row.addSubview(lbl)
         row.addSubview(sizeLbl)
         row.addSubview(removeBtn)
+        // Android: paddingVertical 8dp → row height wraps content with 16pt vertical padding
         NSLayoutConstraint.activate([
-            row.heightAnchor.constraint(equalToConstant: 36),
+            row.heightAnchor.constraint(greaterThanOrEqualToConstant: 40),
             icon.leadingAnchor.constraint(equalTo: row.leadingAnchor),
             icon.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            lbl.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 8),
+            lbl.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 10),
             lbl.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            lbl.trailingAnchor.constraint(equalTo: sizeLbl.leadingAnchor, constant: -6),
+            lbl.trailingAnchor.constraint(equalTo: sizeLbl.leadingAnchor, constant: -8),
             sizeLbl.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            sizeLbl.trailingAnchor.constraint(equalTo: removeBtn.leadingAnchor, constant: -8),
+            sizeLbl.trailingAnchor.constraint(equalTo: removeBtn.leadingAnchor, constant: -6),
             removeBtn.trailingAnchor.constraint(equalTo: row.trailingAnchor),
             removeBtn.centerYAnchor.constraint(equalTo: row.centerYAnchor)
         ])
@@ -1623,23 +1651,31 @@ class CreateEventVC: UIViewController {
             outerStack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16)
         ])
 
-        // Add user button row
-        let addBtn = buildAddUserButton()
-        addUserBtnWrapper = addBtn
-        outerStack.addArrangedSubview(addBtn)
-
-        // Grid for user avatars
+        // Grid rows: first row contains Add button + users side by side
         usersGridStack.axis = .vertical
         usersGridStack.spacing = 12
         outerStack.addArrangedSubview(usersGridStack)
+
+        // Create first row with Add button as first item
+        let addBtn = buildAddUserButton()
+        addUserBtnWrapper = addBtn
+        let firstRow = UIStackView()
+        firstRow.axis = .horizontal
+        firstRow.spacing = 16
+        firstRow.alignment = .top
+        firstRow.addArrangedSubview(addBtn)
+        let firstRowSpacer = UIView()
+        firstRowSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        firstRow.addArrangedSubview(firstRowSpacer)
+        usersGridStack.addArrangedSubview(firstRow)
 
         return card
     }
 
     private func buildAddUserButton() -> UIView {
         let wrapper = UIStackView()
-        wrapper.axis = .horizontal
-        wrapper.spacing = 10
+        wrapper.axis = .vertical
+        wrapper.spacing = 6
         wrapper.alignment = .center
         wrapper.isUserInteractionEnabled = true
         let tap = UITapGestureRecognizer(target: self, action: #selector(tappedAddUser))
@@ -1648,8 +1684,8 @@ class CreateEventVC: UIViewController {
         // Gold dashed circle
         let circle = AddUserCircleView()
         circle.translatesAutoresizingMaskIntoConstraints = false
-        circle.widthAnchor.constraint(equalToConstant: 48).isActive = true
-        circle.heightAnchor.constraint(equalToConstant: 48).isActive = true
+        circle.widthAnchor.constraint(equalToConstant: 56).isActive = true
+        circle.heightAnchor.constraint(equalToConstant: 56).isActive = true
 
         let icon = UIImageView(image: UIImage(systemName: "plus"))
         icon.tintColor = goldColor
@@ -1659,14 +1695,14 @@ class CreateEventVC: UIViewController {
         NSLayoutConstraint.activate([
             icon.centerXAnchor.constraint(equalTo: circle.centerXAnchor),
             icon.centerYAnchor.constraint(equalTo: circle.centerYAnchor),
-            icon.widthAnchor.constraint(equalToConstant: 20),
-            icon.heightAnchor.constraint(equalToConstant: 20)
+            icon.widthAnchor.constraint(equalToConstant: 22),
+            icon.heightAnchor.constraint(equalToConstant: 22)
         ])
 
         let addLbl = UILabel()
-        addLbl.text = "Add user"
-        addLbl.font = UIFont.systemFont(ofSize: 13)
-        addLbl.textColor = goldColor
+        addLbl.text = "Add"
+        addLbl.font = UIFont.systemFont(ofSize: 12)
+        addLbl.textColor = darkText
 
         wrapper.addArrangedSubview(circle)
         wrapper.addArrangedSubview(addLbl)
@@ -1695,8 +1731,9 @@ class CreateEventVC: UIViewController {
         stack.spacing = 6
         stack.alignment = .center
 
-        let img = UIImageView(image: UIImage(systemName: icon))
-        img.tintColor = tealColor
+        let image = (UIImage(named: icon) ?? UIImage(systemName: icon))?.withRenderingMode(.alwaysTemplate)
+        let img = UIImageView(image: image)
+        img.tintColor = tealColor // colorPrimary #537387
         img.contentMode = .scaleAspectFit
         img.translatesAutoresizingMaskIntoConstraints = false
         img.widthAnchor.constraint(equalToConstant: 16).isActive = true
@@ -1705,7 +1742,7 @@ class CreateEventVC: UIViewController {
         let lbl = UILabel()
         lbl.text = text
         lbl.font = UIFont.systemFont(ofSize: 13)
-        lbl.textColor = tealColor
+        lbl.textColor = tealColor // colorPrimary #537387
 
         stack.addArrangedSubview(img)
         stack.addArrangedSubview(lbl)
@@ -1981,8 +2018,11 @@ class CreateEventVC: UIViewController {
 
         if let scope = detail.scope {
             populateScopeView(from: scope)
-            eventPathId = scope.path?.id
         }
+        // Top-level IDs (Android pattern) take priority; fall back to nested scope refs
+        eventPathId = detail.pathId ?? detail.scope?.path?.id
+        eventTrackId = detail.trackId ?? detail.scope?.track?.id
+        eventDestinationId = detail.destinationId ?? detail.scope?.destination?.id
 
         txtEventName.text = detail.title
 
@@ -2063,7 +2103,7 @@ class CreateEventVC: UIViewController {
         for user in detail.assignedUsers ?? [] {
             if let uid = user.id, let name = user.name {
                 assignedUsers.append((id: uid, name: name))
-                addUserAvatar(name: name)
+                addUserAvatar(name: name, userId: uid)
             }
         }
 
@@ -2071,6 +2111,18 @@ class CreateEventVC: UIViewController {
         for email in detail.externalEmails ?? [] {
             externalEmails.append(email)
             addEmailChip(email)
+        }
+
+        // Existing Attachments (from API)
+        // Android logic: sourceAttachmentId != null → vault/internal, null → external uploaded file
+        for attachment in detail.attachments ?? [] {
+            guard let id = attachment.id else { continue }
+            let isVault = attachment.sourceAttachmentId != nil
+            let name = attachment.fileName?.isEmpty == false ? attachment.fileName! : (attachment.documentName ?? "file")
+            if !externalAttachmentIds.contains(id) && !vaultAttachmentIds.contains(id) {
+                if isVault { vaultAttachmentIds.append(id) } else { externalAttachmentIds.append(id) }
+                addAttachmentRow(name: name, attachmentId: id, isVault: isVault, size: attachment.size)
+            }
         }
 
         // Vote Questions
@@ -3930,48 +3982,60 @@ class CreateEventVC: UIViewController {
     }
 
     // Adds a row for a locally-picked file (not yet on server). Tag identifies it in selectedExternalFiles.
-    private func addLocalFileRow(name: String, tag: Int) {
+    private func addLocalFileRow(name: String, tag: Int, size: Int? = nil) {
         let row = UIView()
         row.translatesAutoresizingMaskIntoConstraints = false
-        row.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        row.heightAnchor.constraint(greaterThanOrEqualToConstant: 40).isActive = true
 
-        let icon = UIImageView(image: UIImage(systemName: "doc.fill"))
-        icon.tintColor = tealColor
+        let icon = UIImageView(image: UIImage(named: fileIconName(for: name)))
         icon.contentMode = .scaleAspectFit
         icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.widthAnchor.constraint(equalToConstant: 18).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 18).isActive = true
+        icon.widthAnchor.constraint(equalToConstant: 24).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 24).isActive = true
 
         let nameLbl = UILabel()
         nameLbl.text = name
         nameLbl.font = UIFont.systemFont(ofSize: 13)
-        nameLbl.textColor = darkText
+        nameLbl.textColor = UIColor(red: 0.129, green: 0.145, blue: 0.161, alpha: 1) // #212529
+        nameLbl.lineBreakMode = .byTruncatingMiddle
         nameLbl.translatesAutoresizingMaskIntoConstraints = false
 
-        let removeBtn = UIButton(type: .system)
-        if #available(iOS 13.0, *) {
-            removeBtn.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
-        } else {
-            removeBtn.setTitle("✕", for: .normal)
+        let sizeLbl = UILabel()
+        if let s = size {
+            if s < 1024 { sizeLbl.text = "\(s) B" }
+            else if s < 1024 * 1024 { sizeLbl.text = String(format: "%.1f kB", Double(s) / 1024) }
+            else { sizeLbl.text = String(format: "%.1f MB", Double(s) / (1024 * 1024)) }
         }
-        removeBtn.tintColor = .systemRed
+        sizeLbl.font = UIFont.systemFont(ofSize: 12)
+        sizeLbl.textColor = grayText
+        sizeLbl.translatesAutoresizingMaskIntoConstraints = false
+        sizeLbl.setContentHuggingPriority(.required, for: .horizontal)
+        sizeLbl.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        let removeBtn = UIButton(type: .custom)
+        removeBtn.setImage(UIImage(named: "ic_trash")?.withRenderingMode(.alwaysTemplate), for: .normal)
+        removeBtn.tintColor = UIColor(red: 0.898, green: 0.224, blue: 0.208, alpha: 1) // #E53935
+        removeBtn.imageEdgeInsets = UIEdgeInsets(top: 7, left: 7, bottom: 7, right: 7)
         removeBtn.tag = tag
         removeBtn.translatesAutoresizingMaskIntoConstraints = false
+        removeBtn.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        removeBtn.heightAnchor.constraint(equalToConstant: 34).isActive = true
         removeBtn.addTarget(self, action: #selector(removeLocalExternalFile(_:)), for: .touchUpInside)
 
         row.addSubview(icon)
         row.addSubview(nameLbl)
+        row.addSubview(sizeLbl)
         row.addSubview(removeBtn)
         NSLayoutConstraint.activate([
             icon.leadingAnchor.constraint(equalTo: row.leadingAnchor),
             icon.centerYAnchor.constraint(equalTo: row.centerYAnchor),
             removeBtn.trailingAnchor.constraint(equalTo: row.trailingAnchor),
             removeBtn.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            removeBtn.widthAnchor.constraint(equalToConstant: 28),
-            removeBtn.heightAnchor.constraint(equalToConstant: 28),
-            nameLbl.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 8),
-            nameLbl.trailingAnchor.constraint(equalTo: removeBtn.leadingAnchor, constant: -6),
-            nameLbl.centerYAnchor.constraint(equalTo: row.centerYAnchor)
+            nameLbl.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 10),
+            nameLbl.trailingAnchor.constraint(equalTo: sizeLbl.leadingAnchor, constant: -8),
+            nameLbl.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            sizeLbl.trailingAnchor.constraint(equalTo: removeBtn.leadingAnchor, constant: -6),
+            sizeLbl.centerYAnchor.constraint(equalTo: row.centerYAnchor)
         ])
         externalAttachmentsStack.addArrangedSubview(row)
     }
@@ -4001,18 +4065,40 @@ class CreateEventVC: UIViewController {
             vaultAttachmentsStack.removeArrangedSubview(row)
             row.removeFromSuperview()
         }
+        viewModel.deleteAttachment(attachmentId: attachId) { _ in }
     }
 
     @objc private func tappedAddUser() {
         let vc = AddUserBottomSheetVC()
         vc.preSelectedUserIds = assignedUsers.map { $0.id }
-        vc.onUsersSelected = { [weak self] users in
+
+        // Pass scope so the sheet calls GET /events/users?path_id=&track_id=&destination_id=
+        if case .create(let targetType, let targetId, _, _, _) = mode {
+            switch targetType {
+            case "path":        vc.scopePathId = targetId
+            case "track":       vc.scopeTrackId = targetId
+            case "destination": vc.scopeDestinationId = targetId
+            default: break
+            }
+        } else {
+            vc.scopePathId = eventPathId
+            vc.scopeTrackId = eventTrackId
+            vc.scopeDestinationId = eventDestinationId
+        }
+        vc.preAddedEmails = externalEmails
+        vc.onUsersSelected = { [weak self] users, emails in
             guard let self = self else { return }
             users.forEach { user in
                 guard let uid = user.userId else { return }
                 if !self.assignedUsers.contains(where: { $0.id == uid }) {
                     self.assignedUsers.append((id: uid, name: user.name ?? ""))
-                    self.addUserAvatar(name: user.name ?? "?")
+                    self.addUserAvatar(name: user.name ?? "?", userId: uid)
+                }
+            }
+            emails.forEach { email in
+                if !self.externalEmails.contains(email) {
+                    self.externalEmails.append(email)
+                    self.addEmailChip(email)
                 }
             }
         }
@@ -4202,78 +4288,101 @@ class CreateEventVC: UIViewController {
     // MARK: - Email Chips
 
     private func addEmailChip(_ email: String) {
+        // Android: bg_event_email_chip — #EAF3FD fill, 18dp corners, 1dp #C5DBF3 stroke
         let chip = UIView()
-        chip.backgroundColor = tealColor.withAlphaComponent(0.15)
-        chip.layer.cornerRadius = 12
+        chip.backgroundColor = UIColor(red: 0.918, green: 0.953, blue: 0.992, alpha: 1) // #EAF3FD
+        chip.layer.cornerRadius = 18
         chip.layer.borderWidth = 1
-        chip.layer.borderColor = tealColor.withAlphaComponent(0.3).cgColor
+        chip.layer.borderColor = UIColor(red: 0.773, green: 0.859, blue: 0.953, alpha: 1).cgColor // #C5DBF3
+        chip.translatesAutoresizingMaskIntoConstraints = false
 
-        let envIcon = UIImageView(image: UIImage(systemName: "envelope.fill"))
-        envIcon.tintColor = tealColor
+        // Android: ic_envelope_outline, 14dp x 14dp
+        let envIcon = UIImageView(image: UIImage(named: "ic_envelope_outline")?.withRenderingMode(.alwaysTemplate))
+        envIcon.tintColor = UIColor(red: 0.118, green: 0.227, blue: 0.541, alpha: 1) // #1E3A8A
         envIcon.contentMode = .scaleAspectFit
         envIcon.translatesAutoresizingMaskIntoConstraints = false
-        envIcon.widthAnchor.constraint(equalToConstant: 12).isActive = true
-        envIcon.heightAnchor.constraint(equalToConstant: 12).isActive = true
+        envIcon.widthAnchor.constraint(equalToConstant: 14).isActive = true
+        envIcon.heightAnchor.constraint(equalToConstant: 14).isActive = true
 
+        // Android: text color #1E3A8A, size 13sp
         let lbl = UILabel()
         lbl.text = email
-        lbl.font = UIFont.systemFont(ofSize: 12)
-        lbl.textColor = tealColor
+        lbl.font = UIFont.systemFont(ofSize: 13)
+        lbl.textColor = UIColor(red: 0.118, green: 0.227, blue: 0.541, alpha: 1) // #1E3A8A
         lbl.translatesAutoresizingMaskIntoConstraints = false
 
-        let xBtn = UIButton(type: .system)
-        xBtn.setImage(UIImage(systemName: "xmark"), for: .normal)
-        xBtn.tintColor = tealColor
+        // Android: bg_event_remove_circle (#D6443F oval), ic_close white, 20dp x 20dp, padding 4dp
+        // Use button itself as the red circle — no nested UIView to intercept touches
+        let xBtn = UIButton(type: .custom)
+        xBtn.backgroundColor = UIColor(red: 0.839, green: 0.267, blue: 0.247, alpha: 1) // #D6443F
+        xBtn.layer.cornerRadius = 10
+        xBtn.setImage(UIImage(named: "ic_close")?.withRenderingMode(.alwaysTemplate), for: .normal)
+        xBtn.tintColor = .white
+        xBtn.imageEdgeInsets = UIEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
         xBtn.translatesAutoresizingMaskIntoConstraints = false
-        xBtn.widthAnchor.constraint(equalToConstant: 16).isActive = true
-        xBtn.heightAnchor.constraint(equalToConstant: 16).isActive = true
+        xBtn.widthAnchor.constraint(equalToConstant: 20).isActive = true
+        xBtn.heightAnchor.constraint(equalToConstant: 20).isActive = true
 
+        // Android padding: left 12, top/bottom 6, right 8
         chip.addSubview(envIcon)
         chip.addSubview(lbl)
         chip.addSubview(xBtn)
         NSLayoutConstraint.activate([
-            envIcon.leadingAnchor.constraint(equalTo: chip.leadingAnchor, constant: 8),
+            chip.heightAnchor.constraint(equalToConstant: 36),
+            envIcon.leadingAnchor.constraint(equalTo: chip.leadingAnchor, constant: 12),
             envIcon.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
-            lbl.leadingAnchor.constraint(equalTo: envIcon.trailingAnchor, constant: 4),
+            lbl.leadingAnchor.constraint(equalTo: envIcon.trailingAnchor, constant: 8),
             lbl.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
-            xBtn.leadingAnchor.constraint(equalTo: lbl.trailingAnchor, constant: 4),
+            lbl.trailingAnchor.constraint(lessThanOrEqualTo: xBtn.leadingAnchor, constant: -4),
             xBtn.trailingAnchor.constraint(equalTo: chip.trailingAnchor, constant: -8),
-            xBtn.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
-            chip.heightAnchor.constraint(equalToConstant: 28)
+            xBtn.centerYAnchor.constraint(equalTo: chip.centerYAnchor)
         ])
 
-        xBtn.tag = externalEmails.firstIndex(of: email) ?? 0
+        // Store email string as identifier — same as Android capturing email in closure
+        xBtn.accessibilityIdentifier = email
         xBtn.addTarget(self, action: #selector(removeEmailChip(_:)), for: .touchUpInside)
         emailChipsStack.addArrangedSubview(chip)
     }
 
     @objc private func removeEmailChip(_ sender: UIButton) {
-        let idx = sender.tag
-        guard idx < externalEmails.count else { return }
-        externalEmails.remove(at: idx)
-        if let superview = sender.superview {
-            emailChipsStack.removeArrangedSubview(superview)
-            superview.removeFromSuperview()
+        guard let email = sender.accessibilityIdentifier else { return }
+        externalEmails.removeAll { $0 == email }
+        // sender.superview = chip (xBtn is direct child of chip)
+        if let chip = sender.superview {
+            emailChipsStack.removeArrangedSubview(chip)
+            chip.removeFromSuperview()
         }
     }
 
     // MARK: - User Avatars
 
-    private func addUserAvatar(name: String) {
+    private func addUserAvatar(name: String, userId: Int) {
         let initials = name.split(separator: " ").compactMap { $0.first.map { String($0) } }.prefix(2).joined()
 
-        // Each user is a vertical column: avatar circle + name
+        // Each user is a vertical column: container(circle+badge) + name
         let col = UIStackView()
         col.axis = .vertical
         col.spacing = 4
         col.alignment = .center
 
+        // Container: 60x60 to allow badge overflow at top-right
+        let container = UIView()
+        container.translatesAutoresizingMaskIntoConstraints = false
+        container.widthAnchor.constraint(equalToConstant: 60).isActive = true
+        container.heightAnchor.constraint(equalToConstant: 60).isActive = true
+
+        // Avatar circle (56x56, offset to bottom-left for badge room)
         let circle = UIView()
         circle.backgroundColor = tealColor
         circle.layer.cornerRadius = 28
         circle.translatesAutoresizingMaskIntoConstraints = false
-        circle.widthAnchor.constraint(equalToConstant: 56).isActive = true
-        circle.heightAnchor.constraint(equalToConstant: 56).isActive = true
+        container.addSubview(circle)
+        NSLayoutConstraint.activate([
+            circle.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            circle.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            circle.widthAnchor.constraint(equalToConstant: 56),
+            circle.heightAnchor.constraint(equalToConstant: 56)
+        ])
 
         let initLbl = UILabel()
         initLbl.text = initials.uppercased()
@@ -4286,28 +4395,68 @@ class CreateEventVC: UIViewController {
             initLbl.centerYAnchor.constraint(equalTo: circle.centerYAnchor)
         ])
 
+        // Red delete badge at top-right
+        let badge = UIButton(type: .custom)
+        badge.backgroundColor = UIColor(red: 0.898, green: 0.224, blue: 0.208, alpha: 1) // #E53935
+        badge.layer.cornerRadius = 10
+        let xConf = UIImage.SymbolConfiguration(pointSize: 8, weight: .bold)
+        badge.setImage(UIImage(systemName: "xmark", withConfiguration: xConf), for: .normal)
+        badge.tintColor = .white
+        badge.accessibilityIdentifier = "\(userId)"
+        badge.addTarget(self, action: #selector(removeUserBadgeTapped(_:)), for: .touchUpInside)
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(badge)
+        NSLayoutConstraint.activate([
+            badge.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            badge.topAnchor.constraint(equalTo: container.topAnchor),
+            badge.widthAnchor.constraint(equalToConstant: 20),
+            badge.heightAnchor.constraint(equalToConstant: 20)
+        ])
+
         let nameLbl = UILabel()
-        nameLbl.text = name.components(separatedBy: " ").first ?? name
+        nameLbl.text = name
         nameLbl.font = UIFont.systemFont(ofSize: 11)
         nameLbl.textColor = darkText
         nameLbl.textAlignment = .center
         nameLbl.numberOfLines = 1
+        nameLbl.lineBreakMode = .byTruncatingTail
+        nameLbl.widthAnchor.constraint(equalToConstant: 60).isActive = true
 
-        col.addArrangedSubview(circle)
+        col.addArrangedSubview(container)
         col.addArrangedSubview(nameLbl)
 
-        // Add to grid: 4 items per row
-        let colsPerRow = 4
+        // Add to grid rows (max 4 real items + 1 trailing spacer = 5 per row)
+        // First row already has addBtn + spacer (count=2); each user added before spacer
+        let maxPerRow = 5
         let lastRow = usersGridStack.arrangedSubviews.last as? UIStackView
-        if let row = lastRow, row.arrangedSubviews.count < colsPerRow {
-            row.addArrangedSubview(col)
+        if let row = lastRow, row.arrangedSubviews.count < maxPerRow {
+            row.insertArrangedSubview(col, at: row.arrangedSubviews.count - 1)
         } else {
             let newRow = UIStackView()
             newRow.axis = .horizontal
-            newRow.spacing = 12
-            newRow.distribution = .fillEqually
+            newRow.spacing = 16
+            newRow.alignment = .top
             newRow.addArrangedSubview(col)
+            let spacer = UIView()
+            spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            newRow.addArrangedSubview(spacer)
             usersGridStack.addArrangedSubview(newRow)
+        }
+    }
+
+    @objc private func removeUserBadgeTapped(_ sender: UIButton) {
+        guard let idStr = sender.accessibilityIdentifier, let userId = Int(idStr) else { return }
+        assignedUsers.removeAll { $0.id == userId }
+        if let container = sender.superview,
+           let col = container.superview as? UIStackView,
+           let row = col.superview as? UIStackView {
+            row.removeArrangedSubview(col)
+            col.removeFromSuperview()
+            // Remove row if only trailing spacer remains (non-first rows)
+            if row.arrangedSubviews.count == 1 {
+                usersGridStack.removeArrangedSubview(row)
+                row.removeFromSuperview()
+            }
         }
     }
 
@@ -4382,10 +4531,11 @@ extension CreateEventVC: UIDocumentPickerDelegate {
         }
 
         let fileName = url.lastPathComponent
+        let fileSize = data.count
         let tag = nextLocalFileTag; nextLocalFileTag += 1
         let file = MultipartFile(key: "external_attachments[]", fileName: fileName, data: data, mimeType: url.mimeType)
         selectedExternalFiles.append((tag: tag, file: file))
-        DispatchQueue.main.async { self.addLocalFileRow(name: fileName, tag: tag) }
+        DispatchQueue.main.async { self.addLocalFileRow(name: fileName, tag: tag, size: fileSize) }
     }
 }
 
