@@ -266,4 +266,61 @@ class CreateEventVM {
             completion(response?.success == true)
         }
     }
+
+    // MARK: - Add Users to Existing Event (POST /events/{id}/users)
+
+    func addEventUsers(eventId: Int, userIds: [Int], emails: [String],
+                       completion: @escaping (Bool, String?) -> Void) {
+        var params: [String: Any] = [:]
+        if !userIds.isEmpty { params["members"] = userIds }
+        if !emails.isEmpty { params["external_emails"] = emails }
+        APIClient.sharedInstance.request(
+            method: .post,
+            url: .events,
+            parameters: params,
+            pathComponent: "/\(eventId)/users",
+            needUserToken: true,
+            responseType: CreateEventResponse.self,
+            parameterEncoding: .json
+        ) { response, error, _ in
+            if let error = error { completion(false, error); return }
+            completion(response?.success == true, response?.message)
+        }
+    }
+
+    // MARK: - Remove User from Event (DELETE /events/{id}/users/{userId})
+
+    func removeEventUser(eventId: Int, userId: Int,
+                         completion: @escaping (Bool, String?) -> Void) {
+        APIClient.sharedInstance.request(
+            method: .delete,
+            url: .events,
+            parameters: [:],
+            pathComponent: "/\(eventId)/users/\(userId)",
+            needUserToken: true,
+            responseType: CreateEventResponse.self,
+            parameterEncoding: .json
+        ) { response, error, _ in
+            if let error = error { completion(false, error); return }
+            completion(response?.success == true, response?.message)
+        }
+    }
+
+    // MARK: - Remove External Invitee (DELETE /events/{id}/external-users, JSON body)
+
+    func removeExternalInvitee(eventId: Int, email: String,
+                                completion: @escaping (Bool, String?) -> Void) {
+        APIClient.sharedInstance.request(
+            method: .delete,
+            url: .events,
+            parameters: ["email": email],
+            pathComponent: "/\(eventId)/external-users",
+            needUserToken: true,
+            responseType: CreateEventResponse.self,
+            parameterEncoding: .json
+        ) { response, error, _ in
+            if let error = error { completion(false, error); return }
+            completion(response?.success == true, response?.message)
+        }
+    }
 }

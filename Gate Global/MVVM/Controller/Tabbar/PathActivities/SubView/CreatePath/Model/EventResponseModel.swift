@@ -367,22 +367,21 @@ struct EventDetailFull: Codable {
     let canEdit: Bool?
     let createdBy: Int?
     let scope: EventScope?
-    let pathId: Int?         // top-level path_id (Android pattern)
-    let trackId: Int?        // top-level track_id
-    let destinationId: Int?  // top-level destination_id
+    let pathId: Int?
+    let trackId: Int?
+    let destinationId: Int?
     let dueDate: EventDueDate?
     let meeting: EventMeetingDetail?
     let repeatFrequency: String?
-    let alert1Minutes: Int?
-    let alert2Minutes: Int?
+    // alert.first / alert.second nested object (matches Android EventAlert)
+    let alert: EventDetailAlert?
     let assignedUsers: [EventCreatorItem]?
     let externalEmails: [String]?
     let attachments: [EventAttachmentItem]?
     let questions: [EventQuestion]?
-    let voteSchedule: EventVoteSchedule?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, status, color, description, meeting, attachments, questions, scope
+        case id, title, status, color, description, meeting, attachments, questions, scope, alert
         case eventType = "event_type"
         case colorTagKey = "color_tag_key"
         case canEdit = "can_edit"
@@ -392,11 +391,25 @@ struct EventDetailFull: Codable {
         case destinationId = "destination_id"
         case dueDate = "due_date"
         case repeatFrequency = "repeat_frequency"
-        case alert1Minutes = "alert_1_minutes"
-        case alert2Minutes = "alert_2_minutes"
         case assignedUsers = "assigned_users"
         case externalEmails = "external_emails"
-        case voteSchedule = "vote_schedule"
+    }
+}
+
+// alert.first / alert.second from GET /events/{id}
+struct EventDetailAlert: Codable {
+    let first: EventAlertSlot?
+    let second: EventAlertSlot?
+}
+
+struct EventAlertSlot: Codable {
+    let minutesBefore: Int?
+    let label: String?
+    let type: String?
+
+    enum CodingKeys: String, CodingKey {
+        case type, label
+        case minutesBefore = "minutes_before"
     }
 }
 
@@ -405,16 +418,6 @@ struct EventMeetingDetail: Codable {
     let provider: String?
     let link: String?
     let location: String?
-}
-
-struct EventVoteSchedule: Codable {
-    let startsAt: String?
-    let endsAt: String?
-
-    enum CodingKeys: String, CodingKey {
-        case startsAt = "starts_at"
-        case endsAt = "ends_at"
-    }
 }
 
 // MARK: - Event Scope Users (GET /v1/events/users)

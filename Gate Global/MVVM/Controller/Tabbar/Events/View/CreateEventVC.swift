@@ -24,6 +24,8 @@ private struct VoteQuestionDraft {
     var allowMultiple: Bool
     var dontShowResults: Bool = false
     var options: [VoteOptionDraft]
+    var localExternalFiles: [(tag: Int, file: MultipartFile)] = []
+    var vaultAttachments: [(id: Int, name: String)] = []
 }
 
 // MARK: - CreateEventVC
@@ -135,6 +137,7 @@ class CreateEventVC: UIViewController {
     private var selectedSecondAlertId: String = "none"
     private var externalEmails: [String] = []
     private var assignedUsers: [(id: Int, name: String)] = []
+    private var isFormEditable: Bool = true  // tracks edit vs view-only mode
 
     // API-driven data
     private var colorTags: [ColorTag] = []
@@ -148,6 +151,9 @@ class CreateEventVC: UIViewController {
     // Vote Schedule
     private var voteScheduleStart: Date?
     private var voteScheduleEnd: Date?
+
+    // Tracks which question's file picker is open (nil = event-level attachment)
+    private var currentQuestionFilePickerIndex: Int?
 
     // Attachments — server-saved (detail mode, loaded from API)
     private var externalAttachmentIds: [Int] = []
@@ -213,6 +219,10 @@ class CreateEventVC: UIViewController {
     private let btnVoteEndTime = UIButton(type: .system)
     private weak var voteScheduleSectionHeader: UIView?
     private weak var addQuestionPillView: UIView?
+    private weak var dueDateLabel: UIView?
+    private weak var dueDateCardView: UIView?
+    private weak var attachmentSectionHeader: UIView?
+    private weak var attachmentSectionCard: UIView?
 
     // MARK: - Alerts
     private let btnAlert = UIButton(type: .system)
@@ -417,29 +427,20 @@ class CreateEventVC: UIViewController {
         mainStack.addArrangedSubview(detailsCard)
         mainStack.setCustomSpacing(16, after: detailsCard)
 
-        // VOTE SCHEDULE section (Vote type only)
-        let vsHeader = sectionHeader("Vote Schedule")
-        voteScheduleSectionHeader = vsHeader
-        mainStack.addArrangedSubview(vsHeader)
-        buildVoteScheduleCard()
-        mainStack.addArrangedSubview(voteScheduleCard)
-        mainStack.setCustomSpacing(16, after: voteScheduleCard)
+        // Vote Schedule is now inside detailsCard (between Description and Due Date)
 
         // VOTE QUESTIONS section (Vote type only)
         mainStack.addArrangedSubview(sectionHeader("Vote Questions"))
         let vqCard = buildVoteQuestionsSection()
         mainStack.addArrangedSubview(vqCard)
-        mainStack.setCustomSpacing(8, after: vqCard)
+        mainStack.setCustomSpacing(16, after: vqCard)
 
-        // Add Question pill — outside the card, below it
-        let pill = buildAddQuestionPill()
-        addQuestionPillView = pill
-        mainStack.addArrangedSubview(pill)
-        mainStack.setCustomSpacing(16, after: pill)
-
-        // ATTACHMENT section
-        mainStack.addArrangedSubview(sectionHeader("Attachment"))
+        // ATTACHMENT section — hidden for Vote events (Android: show(panelAttachment, !vote))
+        let attachHeader = sectionHeader("Attachment")
+        attachmentSectionHeader = attachHeader
+        mainStack.addArrangedSubview(attachHeader)
         let attachCard = buildAttachmentCard()
+        attachmentSectionCard = attachCard
         mainStack.addArrangedSubview(attachCard)
         mainStack.setCustomSpacing(16, after: attachCard)
 
@@ -545,7 +546,8 @@ class CreateEventVC: UIViewController {
     private func buildVoteScheduleCard() {
         voteScheduleCard.backgroundColor = cardBg
         voteScheduleCard.layer.cornerRadius = 8
-        voteScheduleCard.layer.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+        voteScheduleCard.layer.borderWidth = 1
+        voteScheduleCard.layer.borderColor = UIColor(red: 0.878, green: 0.878, blue: 0.878, alpha: 1).cgColor
 
         let stack = UIStackView()
         stack.axis = .vertical
@@ -559,7 +561,23 @@ class CreateEventVC: UIViewController {
             stack.trailingAnchor.constraint(equalTo: voteScheduleCard.trailingAnchor, constant: -14)
         ])
 
-        let startRow = buildDateTimeRow(label: "Start Voting:", dateBtn: btnVoteStartDate, timeBtn: btnVoteStartTime)
+        // "Voting Date & Time" header — matches Android card title
+        let titleLbl = UILabel()
+        titleLbl.text = "Voting Date & Time"
+        titleLbl.font = UIFont.systemFont(ofSize: 14, weight: .bold)
+        titleLbl.textColor = darkText
+        titleLbl.translatesAutoresizingMaskIntoConstraints = false
+        let titleWrapper = UIView()
+        titleWrapper.heightAnchor.constraint(equalToConstant: 48).isActive = true
+        titleWrapper.addSubview(titleLbl)
+        NSLayoutConstraint.activate([
+            titleLbl.leadingAnchor.constraint(equalTo: titleWrapper.leadingAnchor),
+            titleLbl.centerYAnchor.constraint(equalTo: titleWrapper.centerYAnchor)
+        ])
+        stack.addArrangedSubview(titleWrapper)
+        stack.addArrangedSubview(divider())
+
+        let startRow = buildVoteDateTimeRow(label: "Start Voting:", dateBtn: btnVoteStartDate, timeBtn: btnVoteStartTime)
         btnVoteStartDate.setTitle("Select", for: .normal)
         btnVoteStartDate.addTarget(self, action: #selector(tappedVoteStartDate), for: .touchUpInside)
         btnVoteStartTime.setTitle("", for: .normal)
@@ -567,12 +585,53 @@ class CreateEventVC: UIViewController {
         stack.addArrangedSubview(startRow)
         stack.addArrangedSubview(divider())
 
-        let endRow = buildDateTimeRow(label: "End Voting:", dateBtn: btnVoteEndDate, timeBtn: btnVoteEndTime)
+        let endRow = buildVoteDateTimeRow(label: "End Voting:", dateBtn: btnVoteEndDate, timeBtn: btnVoteEndTime)
         btnVoteEndDate.setTitle("Select", for: .normal)
         btnVoteEndDate.addTarget(self, action: #selector(tappedVoteEndDate), for: .touchUpInside)
         btnVoteEndTime.setTitle("", for: .normal)
         btnVoteEndTime.addTarget(self, action: #selector(tappedVoteEndTime), for: .touchUpInside)
         stack.addArrangedSubview(endRow)
+    }
+
+    // Dedicated row builder for Vote Schedule — wider label to fit "Start Voting:" / "End Voting:"
+    private func buildVoteDateTimeRow(label: String, dateBtn: UIButton, timeBtn: UIButton) -> UIView {
+        let row = UIView()
+        row.heightAnchor.constraint(equalToConstant: 44).isActive = true
+
+        let lbl = UILabel()
+        lbl.text = label
+        lbl.font = UIFont.systemFont(ofSize: 13)
+        lbl.textColor = grayText
+        lbl.translatesAutoresizingMaskIntoConstraints = false
+        lbl.setContentHuggingPriority(.required, for: .horizontal)
+        lbl.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        stylePickerButton(dateBtn)
+        stylePickerButton(timeBtn)
+        dateBtn.contentHorizontalAlignment = .left
+        dateBtn.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        dateBtn.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        timeBtn.contentHorizontalAlignment = .right
+        timeBtn.setContentHuggingPriority(.required, for: .horizontal)
+        timeBtn.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        let contentStack = UIStackView(arrangedSubviews: [dateBtn, timeBtn])
+        contentStack.axis = .horizontal
+        contentStack.spacing = 8
+        contentStack.alignment = .center
+        contentStack.distribution = .fill
+        contentStack.translatesAutoresizingMaskIntoConstraints = false
+
+        row.addSubview(lbl)
+        row.addSubview(contentStack)
+        NSLayoutConstraint.activate([
+            lbl.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            lbl.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            contentStack.leadingAnchor.constraint(equalTo: lbl.trailingAnchor, constant: 8),
+            contentStack.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            contentStack.centerYAnchor.constraint(equalTo: row.centerYAnchor)
+        ])
+        return row
     }
 
     // MARK: - Add Question Pill
@@ -660,8 +719,21 @@ class CreateEventVC: UIViewController {
         buildVoteDesc()
         voteDescCard.isHidden = true
 
-        stack.addArrangedSubview(fieldLabel("Due Date"))
-        stack.addArrangedSubview(buildDueDateCard())
+        // Vote Schedule — shown only for Vote type, appears right after Description
+        let vsLabel = fieldLabel("Vote Schedule")
+        voteScheduleSectionHeader = vsLabel
+        vsLabel.isHidden = true
+        stack.addArrangedSubview(vsLabel)
+        buildVoteScheduleCard()
+        voteScheduleCard.isHidden = true
+        stack.addArrangedSubview(voteScheduleCard)
+
+        let ddLabel = fieldLabel("Due Date")
+        dueDateLabel = ddLabel
+        stack.addArrangedSubview(ddLabel)
+        let ddCard = buildDueDateCard()
+        dueDateCardView = ddCard
+        stack.addArrangedSubview(ddCard)
 
         stack.addArrangedSubview(buildAlertsRow())
 
@@ -940,6 +1012,8 @@ class CreateEventVC: UIViewController {
         let descBg = UIView()
         descBg.backgroundColor = fieldBg
         descBg.layer.cornerRadius = 8
+        descBg.layer.borderWidth = 1
+        descBg.layer.borderColor = UIColor(red: 0.878, green: 0.878, blue: 0.878, alpha: 1).cgColor
         tvDescription.font = UIFont.systemFont(ofSize: 14)
         tvDescription.textColor = darkText
         tvDescription.backgroundColor = .clear
@@ -1238,16 +1312,27 @@ class CreateEventVC: UIViewController {
         voteQuestionsCard.layer.cornerRadius = 8
         voteQuestionsCard.layer.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
 
+        // Outer stack: question cards + Add Question button at bottom
+        let outerStack = UIStackView()
+        outerStack.axis = .vertical
+        outerStack.spacing = 16
+        outerStack.translatesAutoresizingMaskIntoConstraints = false
+        voteQuestionsCard.addSubview(outerStack)
+        NSLayoutConstraint.activate([
+            outerStack.topAnchor.constraint(equalTo: voteQuestionsCard.topAnchor, constant: 16),
+            outerStack.bottomAnchor.constraint(equalTo: voteQuestionsCard.bottomAnchor, constant: -16),
+            outerStack.leadingAnchor.constraint(equalTo: voteQuestionsCard.leadingAnchor, constant: 16),
+            outerStack.trailingAnchor.constraint(equalTo: voteQuestionsCard.trailingAnchor, constant: -16)
+        ])
+
         voteQuestionsStack.axis = .vertical
         voteQuestionsStack.spacing = 16
-        voteQuestionsStack.translatesAutoresizingMaskIntoConstraints = false
-        voteQuestionsCard.addSubview(voteQuestionsStack)
-        NSLayoutConstraint.activate([
-            voteQuestionsStack.topAnchor.constraint(equalTo: voteQuestionsCard.topAnchor, constant: 16),
-            voteQuestionsStack.bottomAnchor.constraint(equalTo: voteQuestionsCard.bottomAnchor, constant: -16),
-            voteQuestionsStack.leadingAnchor.constraint(equalTo: voteQuestionsCard.leadingAnchor, constant: 16),
-            voteQuestionsStack.trailingAnchor.constraint(equalTo: voteQuestionsCard.trailingAnchor, constant: -16)
-        ])
+        outerStack.addArrangedSubview(voteQuestionsStack)
+
+        // Add Question button — inside the card at the bottom (matches Android)
+        let pill = buildAddQuestionPill()
+        addQuestionPillView = pill
+        outerStack.addArrangedSubview(pill)
 
         return voteQuestionsCard
     }
@@ -1261,7 +1346,7 @@ class CreateEventVC: UIViewController {
 
     private func buildQuestionView(at qIndex: Int) -> UIView {
         let card = UIView()
-        card.backgroundColor = fieldBg
+        card.backgroundColor = UIColor(red: 0.969, green: 0.969, blue: 0.969, alpha: 1) // Android: light gray bg
         card.layer.cornerRadius = 8
         card.layer.borderWidth = 1
         card.layer.borderColor = UIColor(white: 0.85, alpha: 1).cgColor
@@ -1278,13 +1363,14 @@ class CreateEventVC: UIViewController {
             stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12)
         ])
 
-        // Question header row: gray all-caps "QUESTION N" + X button
+        // Header: "QUESTION N" label + X button
+        // Android: hides X on first question when it's the only one
         let headerRow = UIStackView()
         headerRow.axis = .horizontal
         headerRow.spacing = 8
         headerRow.alignment = .center
         let qLabel = UILabel()
-        qLabel.text = "QUESTION \(qIndex + 1)"
+        qLabel.text = voteQuestions.count == 1 ? "QUESTION" : "QUESTION \(qIndex + 1)"
         qLabel.font = UIFont.boldSystemFont(ofSize: 11)
         qLabel.textColor = grayText
         let deleteQBtn = UIButton(type: .system)
@@ -1292,12 +1378,14 @@ class CreateEventVC: UIViewController {
         deleteQBtn.tintColor = grayText
         deleteQBtn.tag = qIndex
         deleteQBtn.addTarget(self, action: #selector(tappedDeleteQuestion(_:)), for: .touchUpInside)
+        // Android: hide X when this is the only question (index 0 and count == 1)
+        deleteQBtn.isHidden = (qIndex == 0 && voteQuestions.count == 1)
         headerRow.addArrangedSubview(qLabel)
-        headerRow.addArrangedSubview(UIView()) // spacer
+        headerRow.addArrangedSubview(UIView())
         headerRow.addArrangedSubview(deleteQBtn)
         stack.addArrangedSubview(headerRow)
 
-        // Question text field
+        // Question text field — bordered box (Android: EditText with bg_edittext stroke)
         let qField = UITextField()
         qField.text = voteQuestions[qIndex].question
         qField.placeholder = "Enter question"
@@ -1305,14 +1393,23 @@ class CreateEventVC: UIViewController {
         qField.textColor = darkText
         qField.backgroundColor = .white
         qField.layer.cornerRadius = 6
-        qField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 1))
+        qField.layer.borderWidth = 1
+        qField.layer.borderColor = UIColor(red: 0.859, green: 0.859, blue: 0.859, alpha: 1).cgColor
+        qField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 1))
         qField.leftViewMode = .always
-        qField.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        qField.heightAnchor.constraint(equalToConstant: 44).isActive = true
         qField.tag = qIndex * 1000
         qField.addTarget(self, action: #selector(questionTextChanged(_:)), for: .editingChanged)
         stack.addArrangedSubview(qField)
 
-        // Options card
+        // "OPTIONS" subheader (Android: uppercase gray label)
+        let optionsLabel = UILabel()
+        optionsLabel.text = "OPTIONS"
+        optionsLabel.font = UIFont.boldSystemFont(ofSize: 11)
+        optionsLabel.textColor = grayText
+        stack.addArrangedSubview(optionsLabel)
+
+        // Options card: all options grouped in one bordered card
         let optCard = UIView()
         optCard.backgroundColor = .white
         optCard.layer.cornerRadius = 6
@@ -1331,106 +1428,228 @@ class CreateEventVC: UIViewController {
             optStack.trailingAnchor.constraint(equalTo: optCard.trailingAnchor)
         ])
 
+        let optionCount = voteQuestions[qIndex].options.count
         for (oIndex, option) in voteQuestions[qIndex].options.enumerated() {
             if oIndex > 0 { optStack.addArrangedSubview(divider()) }
-            let optRow = buildOptionRow(qIndex: qIndex, oIndex: oIndex, text: option.label)
+            // Android: X only visible when > 2 options
+            let showRemove = optionCount > 2
+            let optRow = buildOptionRow(qIndex: qIndex, oIndex: oIndex, text: option.label, showRemove: showRemove)
             optStack.addArrangedSubview(optRow)
         }
 
-        // Inline "Add Option" row at bottom of options card
-        if voteQuestions[qIndex].options.isEmpty == false { optStack.addArrangedSubview(divider()) }
-        let addOptRow = UIView()
-        addOptRow.heightAnchor.constraint(equalToConstant: 40).isActive = true
-        let addOptBtn = UIButton(type: .system)
-        addOptBtn.setTitle("+ Add Option", for: .normal)
-        addOptBtn.setTitleColor(tealColor, for: .normal)
-        addOptBtn.titleLabel?.font = UIFont.systemFont(ofSize: 13)
-        addOptBtn.tag = qIndex
-        addOptBtn.addTarget(self, action: #selector(tappedAddOption(_:)), for: .touchUpInside)
-        addOptBtn.translatesAutoresizingMaskIntoConstraints = false
-        addOptRow.addSubview(addOptBtn)
+        // "Add" placeholder row at bottom of options card (Android pattern)
+        if optionCount > 0 { optStack.addArrangedSubview(divider()) }
+        let addRow = UIView()
+        addRow.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        let addLbl = UILabel()
+        addLbl.text = "Add"
+        addLbl.font = UIFont.systemFont(ofSize: 13)
+        addLbl.textColor = UIColor(white: 0.65, alpha: 1)
+        addLbl.translatesAutoresizingMaskIntoConstraints = false
+        let addTap = UIButton(type: .system)
+        addTap.tag = qIndex
+        addTap.addTarget(self, action: #selector(tappedAddOption(_:)), for: .touchUpInside)
+        addTap.translatesAutoresizingMaskIntoConstraints = false
+        addRow.addSubview(addLbl)
+        addRow.addSubview(addTap)
         NSLayoutConstraint.activate([
-            addOptBtn.leadingAnchor.constraint(equalTo: addOptRow.leadingAnchor, constant: 10),
-            addOptBtn.centerYAnchor.constraint(equalTo: addOptRow.centerYAnchor)
+            addLbl.leadingAnchor.constraint(equalTo: addRow.leadingAnchor, constant: 12),
+            addLbl.centerYAnchor.constraint(equalTo: addRow.centerYAnchor),
+            addTap.topAnchor.constraint(equalTo: addRow.topAnchor),
+            addTap.bottomAnchor.constraint(equalTo: addRow.bottomAnchor),
+            addTap.leadingAnchor.constraint(equalTo: addRow.leadingAnchor),
+            addTap.trailingAnchor.constraint(equalTo: addRow.trailingAnchor)
         ])
-        optStack.addArrangedSubview(addOptRow)
+        optStack.addArrangedSubview(addRow)
         stack.addArrangedSubview(optCard)
 
-        // Allow Multiple toggle row (below options)
-        let multiCard = UIView()
-        multiCard.backgroundColor = .white
-        multiCard.layer.cornerRadius = 6
-        multiCard.layer.borderWidth = 1
-        multiCard.layer.borderColor = UIColor(white: 0.88, alpha: 1).cgColor
-        multiCard.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        // Allow Multiple toggle
+        stack.addArrangedSubview(buildToggleRow(
+            title: "Allow multiple answers",
+            subtitle: nil,
+            isOn: voteQuestions[qIndex].allowMultiple,
+            tag: qIndex,
+            action: #selector(allowMultipleToggled(_:))
+        ))
 
-        let multiLabel = UILabel()
-        multiLabel.text = "Allow multiple answers"
-        multiLabel.font = UIFont.systemFont(ofSize: 13)
-        multiLabel.textColor = darkText
-        multiLabel.translatesAutoresizingMaskIntoConstraints = false
-        let multiSwitch = UISwitch()
-        multiSwitch.isOn = voteQuestions[qIndex].allowMultiple
-        multiSwitch.onTintColor = tealColor
-        multiSwitch.tag = qIndex
-        multiSwitch.addTarget(self, action: #selector(allowMultipleToggled(_:)), for: .valueChanged)
-        multiSwitch.translatesAutoresizingMaskIntoConstraints = false
-        multiCard.addSubview(multiLabel)
-        multiCard.addSubview(multiSwitch)
-        NSLayoutConstraint.activate([
-            multiLabel.leadingAnchor.constraint(equalTo: multiCard.leadingAnchor, constant: 12),
-            multiLabel.centerYAnchor.constraint(equalTo: multiCard.centerYAnchor),
-            multiSwitch.trailingAnchor.constraint(equalTo: multiCard.trailingAnchor, constant: -12),
-            multiSwitch.centerYAnchor.constraint(equalTo: multiCard.centerYAnchor)
-        ])
-        stack.addArrangedSubview(multiCard)
+        // Don't show results toggle
+        stack.addArrangedSubview(buildToggleRow(
+            title: "Don't show results",
+            subtitle: "Emailed to voters when voting closes",
+            isOn: voteQuestions[qIndex].dontShowResults,
+            tag: qIndex + 500,
+            action: #selector(dontShowResultsToggled(_:))
+        ))
 
-        // "Don't show results" toggle (below allow multiple)
-        let dontShowCard = UIView()
-        dontShowCard.backgroundColor = .white
-        dontShowCard.layer.cornerRadius = 6
-        dontShowCard.layer.borderWidth = 1
-        dontShowCard.layer.borderColor = UIColor(white: 0.88, alpha: 1).cgColor
-
-        let dontShowLabel = UILabel()
-        dontShowLabel.text = "Don't show results"
-        dontShowLabel.font = UIFont.systemFont(ofSize: 13)
-        dontShowLabel.textColor = darkText
-        dontShowLabel.translatesAutoresizingMaskIntoConstraints = false
-
-        let dontShowSubLabel = UILabel()
-        dontShowSubLabel.text = "Emailed to voters when voting closes"
-        dontShowSubLabel.font = UIFont.systemFont(ofSize: 11)
-        dontShowSubLabel.textColor = grayText
-        dontShowSubLabel.translatesAutoresizingMaskIntoConstraints = false
-
-        let dontShowSwitch = UISwitch()
-        dontShowSwitch.isOn = voteQuestions[qIndex].dontShowResults
-        dontShowSwitch.onTintColor = tealColor
-        dontShowSwitch.tag = qIndex + 500  // offset to distinguish from allowMultiple
-        dontShowSwitch.addTarget(self, action: #selector(dontShowResultsToggled(_:)), for: .valueChanged)
-        dontShowSwitch.translatesAutoresizingMaskIntoConstraints = false
-
-        dontShowCard.addSubview(dontShowLabel)
-        dontShowCard.addSubview(dontShowSubLabel)
-        dontShowCard.addSubview(dontShowSwitch)
-        NSLayoutConstraint.activate([
-            dontShowLabel.leadingAnchor.constraint(equalTo: dontShowCard.leadingAnchor, constant: 12),
-            dontShowLabel.topAnchor.constraint(equalTo: dontShowCard.topAnchor, constant: 10),
-            dontShowSubLabel.leadingAnchor.constraint(equalTo: dontShowCard.leadingAnchor, constant: 12),
-            dontShowSubLabel.topAnchor.constraint(equalTo: dontShowLabel.bottomAnchor, constant: 2),
-            dontShowSubLabel.bottomAnchor.constraint(equalTo: dontShowCard.bottomAnchor, constant: -10),
-            dontShowSwitch.trailingAnchor.constraint(equalTo: dontShowCard.trailingAnchor, constant: -12),
-            dontShowSwitch.centerYAnchor.constraint(equalTo: dontShowCard.centerYAnchor)
-        ])
-        stack.addArrangedSubview(dontShowCard)
+        // Per-question file attachment (Android: External + Internal per question)
+        stack.addArrangedSubview(buildQuestionAttachmentSection(qIndex: qIndex))
 
         return card
     }
 
-    private func buildOptionRow(qIndex: Int, oIndex: Int, text: String) -> UIView {
+    private func buildToggleRow(title: String, subtitle: String?, isOn: Bool, tag: Int, action: Selector) -> UIView {
+        let card = UIView()
+        card.backgroundColor = .white
+        card.layer.cornerRadius = 6
+        card.layer.borderWidth = 1
+        card.layer.borderColor = UIColor(white: 0.88, alpha: 1).cgColor
+
+        let sw = UISwitch()
+        sw.isOn = isOn
+        sw.onTintColor = goldColor
+        sw.tag = tag
+        sw.addTarget(self, action: action, for: .valueChanged)
+        sw.translatesAutoresizingMaskIntoConstraints = false
+
+        let titleLbl = UILabel()
+        titleLbl.text = title
+        titleLbl.font = UIFont.systemFont(ofSize: 13)
+        titleLbl.textColor = darkText
+        titleLbl.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(titleLbl)
+        card.addSubview(sw)
+
+        if let sub = subtitle {
+            let subLbl = UILabel()
+            subLbl.text = sub
+            subLbl.font = UIFont.systemFont(ofSize: 11)
+            subLbl.textColor = grayText
+            subLbl.translatesAutoresizingMaskIntoConstraints = false
+            card.addSubview(subLbl)
+            NSLayoutConstraint.activate([
+                titleLbl.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 12),
+                titleLbl.topAnchor.constraint(equalTo: card.topAnchor, constant: 10),
+                subLbl.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 12),
+                subLbl.topAnchor.constraint(equalTo: titleLbl.bottomAnchor, constant: 2),
+                subLbl.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -10),
+                sw.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
+                sw.centerYAnchor.constraint(equalTo: card.centerYAnchor)
+            ])
+        } else {
+            card.heightAnchor.constraint(equalToConstant: 44).isActive = true
+            NSLayoutConstraint.activate([
+                titleLbl.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 12),
+                titleLbl.centerYAnchor.constraint(equalTo: card.centerYAnchor),
+                sw.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
+                sw.centerYAnchor.constraint(equalTo: card.centerYAnchor)
+            ])
+        }
+        return card
+    }
+
+    private func buildQuestionAttachmentSection(qIndex: Int) -> UIView {
+        let outerStack = UIStackView()
+        outerStack.axis = .vertical
+        outerStack.spacing = 8
+
+        let hStack = UIStackView()
+        hStack.axis = .horizontal
+        hStack.spacing = 12
+        hStack.distribution = .fillEqually
+
+        // External upload zone
+        let extStack = UIStackView()
+        extStack.axis = .vertical
+        extStack.spacing = 4
+        extStack.alignment = .fill
+        let extLabel = attachmentLabel(icon: "ic_cloud_upload_outline", text: "External", color: tealColor)
+        let extZone = uploadZone(icon: "ic_cloud_upload_outline", label: "Select file from local system", action: #selector(tappedQuestionExternalFile(_:)), tint: tealColor)
+        extZone.tag = qIndex
+        extStack.addArrangedSubview(extLabel)
+        extStack.addArrangedSubview(extZone)
+
+        // Internal vault zone
+        let intStack = UIStackView()
+        intStack.axis = .vertical
+        intStack.spacing = 4
+        intStack.alignment = .fill
+        let intLabel = attachmentLabel(icon: "ic_folder_outline", text: "Internal", color: goldColor)
+        let intZone = uploadZone(icon: "ic_folder_outline", label: "Select from Path Vault", action: #selector(tappedQuestionVaultFile(_:)), tint: goldColor, isInternal: true)
+        intZone.tag = qIndex
+        intStack.addArrangedSubview(intLabel)
+        intStack.addArrangedSubview(intZone)
+
+        hStack.addArrangedSubview(extStack)
+        hStack.addArrangedSubview(intStack)
+        outerStack.addArrangedSubview(hStack)
+
+        // Show locally-picked external files for this question
+        let q = voteQuestions[qIndex]
+        for (fileTag, file) in q.localExternalFiles {
+            outerStack.addArrangedSubview(questionFileRow(
+                name: file.fileName,
+                onRemove: { [weak self] in
+                    guard let self = self else { return }
+                    self.voteQuestions[qIndex].localExternalFiles.removeAll { $0.tag == fileTag }
+                    self.rebuildVoteQuestionsUI()
+                }
+            ))
+        }
+
+        // Show vault attachments for this question
+        for vault in q.vaultAttachments {
+            outerStack.addArrangedSubview(questionFileRow(
+                name: vault.name,
+                onRemove: { [weak self] in
+                    guard let self = self else { return }
+                    self.voteQuestions[qIndex].vaultAttachments.removeAll { $0.id == vault.id }
+                    self.rebuildVoteQuestionsUI()
+                }
+            ))
+        }
+
+        return outerStack
+    }
+
+    private func questionFileRow(name: String, onRemove: @escaping () -> Void) -> UIView {
         let row = UIView()
-        row.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        row.translatesAutoresizingMaskIntoConstraints = false
+        row.heightAnchor.constraint(greaterThanOrEqualToConstant: 36).isActive = true
+
+        let icon = UIImageView(image: UIImage(named: fileIconName(for: name))?.withRenderingMode(.alwaysTemplate))
+        icon.tintColor = grayText
+        icon.contentMode = .scaleAspectFit
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.widthAnchor.constraint(equalToConstant: 20).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 20).isActive = true
+
+        let nameLbl = UILabel()
+        nameLbl.text = name
+        nameLbl.font = UIFont.systemFont(ofSize: 12)
+        nameLbl.textColor = darkText
+        nameLbl.lineBreakMode = .byTruncatingMiddle
+        nameLbl.translatesAutoresizingMaskIntoConstraints = false
+
+        let removeBtn = UIButton(type: .custom)
+        removeBtn.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
+        removeBtn.tintColor = UIColor(red: 0.898, green: 0.224, blue: 0.208, alpha: 1)
+        removeBtn.translatesAutoresizingMaskIntoConstraints = false
+        removeBtn.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        removeBtn.heightAnchor.constraint(equalToConstant: 28).isActive = true
+
+        // Capture the closure in a wrapper action
+        let action = ClosureAction(action: onRemove)
+        objc_setAssociatedObject(removeBtn, &ClosureAction.key, action, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        removeBtn.addTarget(action, action: #selector(ClosureAction.invoke), for: .touchUpInside)
+
+        row.addSubview(icon)
+        row.addSubview(nameLbl)
+        row.addSubview(removeBtn)
+        NSLayoutConstraint.activate([
+            icon.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            icon.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            nameLbl.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 8),
+            nameLbl.trailingAnchor.constraint(equalTo: removeBtn.leadingAnchor, constant: -6),
+            nameLbl.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            removeBtn.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            removeBtn.centerYAnchor.constraint(equalTo: row.centerYAnchor)
+        ])
+        return row
+    }
+
+    private func buildOptionRow(qIndex: Int, oIndex: Int, text: String, showRemove: Bool = true) -> UIView {
+        let row = UIView()
+        row.heightAnchor.constraint(equalToConstant: 44).isActive = true
 
         let optField = UITextField()
         optField.text = text
@@ -1438,30 +1657,42 @@ class CreateEventVC: UIViewController {
         optField.font = UIFont.systemFont(ofSize: 13)
         optField.textColor = darkText
         optField.backgroundColor = .clear
-        optField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 1))
+        optField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 1))
         optField.leftViewMode = .always
         optField.tag = qIndex * 1000 + oIndex + 1
         optField.addTarget(self, action: #selector(optionTextChanged(_:)), for: .editingChanged)
         optField.translatesAutoresizingMaskIntoConstraints = false
 
-        // Gray circle X button
+        // Drag handle (≡) — Android: imgOptionHandle
+        let dragHandle = UIImageView(image: UIImage(systemName: "line.3.horizontal"))
+        dragHandle.tintColor = UIColor(white: 0.70, alpha: 1)
+        dragHandle.contentMode = .scaleAspectFit
+        dragHandle.translatesAutoresizingMaskIntoConstraints = false
+        dragHandle.widthAnchor.constraint(equalToConstant: 20).isActive = true
+        dragHandle.heightAnchor.constraint(equalToConstant: 20).isActive = true
+
+        // Gray circle X button — Android: btnRemoveOption, only visible when > 2 options
         let removeBtn = UIButton(type: .system)
         removeBtn.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
         removeBtn.tintColor = UIColor(white: 0.70, alpha: 1)
         removeBtn.tag = qIndex * 1000 + oIndex
         removeBtn.addTarget(self, action: #selector(tappedRemoveOption(_:)), for: .touchUpInside)
+        removeBtn.isHidden = !showRemove
         removeBtn.translatesAutoresizingMaskIntoConstraints = false
-        removeBtn.widthAnchor.constraint(equalToConstant: 22).isActive = true
-        removeBtn.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        removeBtn.widthAnchor.constraint(equalToConstant: 24).isActive = true
+        removeBtn.heightAnchor.constraint(equalToConstant: 24).isActive = true
 
         row.addSubview(optField)
         row.addSubview(removeBtn)
+        row.addSubview(dragHandle)
         NSLayoutConstraint.activate([
             optField.leadingAnchor.constraint(equalTo: row.leadingAnchor),
             optField.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            optField.trailingAnchor.constraint(equalTo: removeBtn.leadingAnchor, constant: -6),
-            removeBtn.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -8),
-            removeBtn.centerYAnchor.constraint(equalTo: row.centerYAnchor)
+            optField.trailingAnchor.constraint(equalTo: removeBtn.leadingAnchor, constant: -4),
+            removeBtn.trailingAnchor.constraint(equalTo: dragHandle.leadingAnchor, constant: -6),
+            removeBtn.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            dragHandle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -8),
+            dragHandle.centerYAnchor.constraint(equalTo: row.centerYAnchor)
         ])
         return row
     }
@@ -1493,8 +1724,8 @@ class CreateEventVC: UIViewController {
         externalAttachmentsStack.spacing = 6
         stack.addArrangedSubview(externalAttachmentsStack)
 
-        stack.addArrangedSubview(attachmentLabel(icon: "ic_folder_outline", text: "Internal"))
-        stack.addArrangedSubview(uploadZone(icon: "ic_folder_outline", label: "Select from Path Vault", action: #selector(tappedVaultFile), tint: goldColor))
+        stack.addArrangedSubview(attachmentLabel(icon: "ic_folder_outline", text: "Internal", color: goldColor))
+        stack.addArrangedSubview(uploadZone(icon: "ic_folder_outline", label: "Select from Path Vault", action: #selector(tappedVaultFile), tint: goldColor, isInternal: true))
 
         vaultAttachmentsStack.axis = .vertical
         vaultAttachmentsStack.spacing = 6
@@ -1503,10 +1734,9 @@ class CreateEventVC: UIViewController {
         return card
     }
 
-    private func uploadZone(icon: String, label: String, action: Selector, tint: UIColor? = nil) -> UIView {
-        let isInternal = tint != nil
-        // Android: external bg #F8F8F8 / border #CCCCCC, internal bg #FFFBEE / border #E5C850
-        let borderColor = isInternal ? goldColor : UIColor(red: 0.8, green: 0.8, blue: 0.8, alpha: 1) // #CCCCCC
+    private func uploadZone(icon: String, label: String, action: Selector, tint: UIColor? = nil, isInternal: Bool = false) -> UIView {
+        // Android: external bg #F8F8F8 / border #CCCCCC (or tint-colored when tint provided), internal bg #FFFBEE / border #E5C850
+        let borderColor = isInternal ? goldColor : (tint ?? UIColor(red: 0.8, green: 0.8, blue: 0.8, alpha: 1))
         let bgColor = isInternal ? UIColor(red: 1.0, green: 0.984, blue: 0.933, alpha: 1) : UIColor(red: 0.973, green: 0.973, blue: 0.973, alpha: 1) // #FFFBEE / #F8F8F8
 
         let dashed = CAShapeLayer()
@@ -1532,7 +1762,9 @@ class CreateEventVC: UIViewController {
         let lbl = UILabel()
         lbl.text = label
         lbl.font = UIFont.systemFont(ofSize: 13)
-        lbl.textColor = grayText // Android: colorGrayMedium #898989 for BOTH external and internal
+        lbl.textColor = tint ?? grayText
+        lbl.numberOfLines = 2
+        lbl.textAlignment = .center
         lbl.translatesAutoresizingMaskIntoConstraints = false
 
         wrapper.addSubview(img)
@@ -1540,8 +1772,10 @@ class CreateEventVC: UIViewController {
         NSLayoutConstraint.activate([
             img.centerXAnchor.constraint(equalTo: wrapper.centerXAnchor),
             img.topAnchor.constraint(equalTo: wrapper.topAnchor, constant: 18),
+            lbl.leadingAnchor.constraint(equalTo: wrapper.leadingAnchor, constant: 8),
+            lbl.trailingAnchor.constraint(equalTo: wrapper.trailingAnchor, constant: -8),
             lbl.centerXAnchor.constraint(equalTo: wrapper.centerXAnchor),
-            lbl.topAnchor.constraint(equalTo: img.bottomAnchor, constant: 8)
+            lbl.topAnchor.constraint(equalTo: img.bottomAnchor, constant: 6)
         ])
 
         let tap = UITapGestureRecognizer(target: self, action: action)
@@ -1725,15 +1959,16 @@ class CreateEventVC: UIViewController {
 
     // MARK: - Helpers
 
-    private func attachmentLabel(icon: String, text: String) -> UIView {
+    private func attachmentLabel(icon: String, text: String, color: UIColor? = nil) -> UIView {
         let stack = UIStackView()
         stack.axis = .horizontal
         stack.spacing = 6
         stack.alignment = .center
 
+        let iconColor = color ?? tealColor
         let image = (UIImage(named: icon) ?? UIImage(systemName: icon))?.withRenderingMode(.alwaysTemplate)
         let img = UIImageView(image: image)
-        img.tintColor = tealColor // colorPrimary #537387
+        img.tintColor = iconColor
         img.contentMode = .scaleAspectFit
         img.translatesAutoresizingMaskIntoConstraints = false
         img.widthAnchor.constraint(equalToConstant: 16).isActive = true
@@ -1742,7 +1977,7 @@ class CreateEventVC: UIViewController {
         let lbl = UILabel()
         lbl.text = text
         lbl.font = UIFont.systemFont(ofSize: 13)
-        lbl.textColor = tealColor // colorPrimary #537387
+        lbl.textColor = iconColor
 
         stack.addArrangedSubview(img)
         stack.addArrangedSubview(lbl)
@@ -1855,7 +2090,11 @@ class CreateEventVC: UIViewController {
         voteQuestionsCard.isHidden = !isVote
         voteScheduleCard.isHidden = !isVote
         voteScheduleSectionHeader?.isHidden = !isVote
-        addQuestionPillView?.isHidden = !isVote
+        dueDateLabel?.isHidden = isVote
+        dueDateCardView?.isHidden = isVote
+        // Android: show(panelAttachment, !vote) — Attachment hidden for Vote events
+        attachmentSectionHeader?.isHidden = isVote
+        attachmentSectionCard?.isHidden = isVote
 
         // Also hide the VOTE QUESTIONS section header which is at a known position in mainStack
         if let mainStack = scrollContent.subviews.first as? UIStackView {
@@ -1968,6 +2207,7 @@ class CreateEventVC: UIViewController {
     // MARK: - Form Editable State
 
     private func setFormEditable(_ editable: Bool) {
+        isFormEditable = editable
         let alpha: CGFloat = editable ? 1.0 : 0.55
 
         // Text inputs
@@ -1995,9 +2235,11 @@ class CreateEventVC: UIViewController {
         eventTypeStack.isUserInteractionEnabled = editable
         eventTypeStack.alpha = alpha
 
-        // Add user button
-        addUserBtnWrapper?.isUserInteractionEnabled = editable
-        addUserBtnWrapper?.alpha = alpha
+        // Add user button — hidden completely when not editable (Android: only shown when canEditEvent)
+        addUserBtnWrapper?.isHidden = !editable
+
+        // Attachment upload zones — disable when read-only (Android: selectedFileAdapter.removable = canEdit)
+        attachmentSectionCard?.isUserInteractionEnabled = editable
 
         // Dim entire form slightly when read-only
         scrollContent.alpha = editable ? 1.0 : 0.85
@@ -2086,17 +2328,9 @@ class CreateEventVC: UIViewController {
         btnStartTime.isHidden = isAllDay
         btnEndTime.isHidden = isAllDay
 
-        // Repeat / Alert — store raw IDs; labels applied by applyRepeatAlertLabels
+        // Repeat / Alert — store raw IDs; labels applied fully by applyRepeatAlertLabels
         if let repeatId = detail.repeatFrequency {
             selectedRepeatId = repeatId
-        }
-        if let alert1 = detail.alert1Minutes,
-           let item = alertOptions.first(where: { $0.minutes == alert1 }) {
-            selectedAlertId = item.id ?? ""
-        }
-        if let alert2 = detail.alert2Minutes,
-           let item = alertOptions.first(where: { $0.minutes == alert2 }) {
-            selectedSecondAlertId = item.id ?? ""
         }
 
         // Assigned Users
@@ -2138,27 +2372,32 @@ class CreateEventVC: UIViewController {
         }
         rebuildVoteQuestionsUI()
 
-        // Vote Schedule
-        let isoFmt = ISO8601DateFormatter()
-        isoFmt.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let isoFmt2 = ISO8601DateFormatter()
-        isoFmt2.formatOptions = [.withInternetDateTime]
+        // Vote Schedule: Android uses due_date.starts_at / due_date.ends_at for vote events
+        // (the vote schedule IS the event due date range, mirrored into the vote schedule UI)
         let displayScheduleFmt = DateFormatter()
         displayScheduleFmt.dateFormat = "dd/MM/yyyy"
         let displayScheduleTimeFmt = DateFormatter()
         displayScheduleTimeFmt.dateFormat = "h:mm a"
 
-        func parseScheduleDate(_ str: String?) -> Date? {
-            guard let s = str else { return nil }
-            return isoFmt.date(from: s) ?? isoFmt2.date(from: s)
+        func parseISODate(_ str: String?) -> Date? {
+            guard let s = str, !s.isEmpty else { return nil }
+            let f1 = ISO8601DateFormatter(); f1.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let d = f1.date(from: s) { return d }
+            let f2 = ISO8601DateFormatter(); f2.formatOptions = [.withInternetDateTime]
+            if let d = f2.date(from: s) { return d }
+            let df = DateFormatter(); df.locale = Locale(identifier: "en_US_POSIX")
+            for fmt in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss"] {
+                df.dateFormat = fmt; if let d = df.date(from: s) { return d }
+            }
+            return nil
         }
 
-        if let start = parseScheduleDate(detail.voteSchedule?.startsAt) {
+        if let start = parseISODate(detail.dueDate?.startsAt) {
             voteScheduleStart = start
             btnVoteStartDate.setTitle(displayScheduleFmt.string(from: start), for: .normal)
             btnVoteStartTime.setTitle(displayScheduleTimeFmt.string(from: start), for: .normal)
         }
-        if let end = parseScheduleDate(detail.voteSchedule?.endsAt) {
+        if let end = parseISODate(detail.dueDate?.endsAt) {
             voteScheduleEnd = end
             btnVoteEndDate.setTitle(displayScheduleFmt.string(from: end), for: .normal)
             btnVoteEndTime.setTitle(displayScheduleTimeFmt.string(from: end), for: .normal)
@@ -2177,17 +2416,22 @@ class CreateEventVC: UIViewController {
             selectedRepeatId = repeatId
             btnRepeat.setTitle(item.name, for: .normal)
         }
-        if let alert1 = detail.alert1Minutes,
-           let item = alertOptions.first(where: { $0.minutes == alert1 }) {
-            selectedAlertId = item.id ?? ""
-            selectedAlert = item.name ?? ""
-            btnAlert.setTitle(item.name, for: .normal)
+        // Alert 1: match by minutes_before from alert.first (Android pattern)
+        let noneLabel = "None"
+        let alert1Slot = detail.alert?.first
+        if let slot = alert1Slot, let minutes = slot.minutesBefore {
+            let preset = alertOptions.first(where: { $0.minutes == minutes })
+            selectedAlertId = preset?.id ?? ""
+            selectedAlert = slot.label ?? preset?.name ?? noneLabel
+            btnAlert.setTitle(selectedAlert, for: .normal)
         }
-        if let alert2 = detail.alert2Minutes,
-           let item = alertOptions.first(where: { $0.minutes == alert2 }) {
-            selectedSecondAlertId = item.id ?? ""
-            selectedSecondAlert = item.name ?? ""
-            btnSecondAlert.setTitle(item.name, for: .normal)
+        // Alert 2: match by minutes_before from alert.second
+        let alert2Slot = detail.alert?.second
+        if let slot = alert2Slot, let minutes = slot.minutesBefore {
+            let preset = alertOptions.first(where: { $0.minutes == minutes })
+            selectedSecondAlertId = preset?.id ?? ""
+            selectedSecondAlert = slot.label ?? preset?.name ?? noneLabel
+            btnSecondAlert.setTitle(selectedSecondAlert, for: .normal)
         }
     }
 
@@ -2218,7 +2462,7 @@ class CreateEventVC: UIViewController {
             return
         }
 
-        // 4. Vote: validate questions and options (matches Android: validateVote())
+        // 4. Vote: validate questions, options, and schedule (matches Android: validateVote())
         if eventType == "Vote" {
             for q in voteQuestions {
                 if q.question.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -2230,6 +2474,19 @@ class CreateEventVC: UIViewController {
                     showToast("Each question needs at least two options")
                     return
                 }
+            }
+            // Vote schedule required
+            guard let vsStart = voteScheduleStart else {
+                showToast("Please select a start date for voting")
+                return
+            }
+            guard let vsEnd = voteScheduleEnd else {
+                showToast("Please select an end date for voting")
+                return
+            }
+            if vsEnd <= vsStart {
+                showToast("Vote end time must be after start time")
+                return
             }
         }
 
@@ -3940,18 +4197,30 @@ class CreateEventVC: UIViewController {
         guard !emailInput.isEmpty else { return }
         let emailRegex = #"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$"#
         guard emailInput.range(of: emailRegex, options: .regularExpression) != nil else {
+            // Android: sets editText.error — show inline error on field
+            txtExternalEmail.layer.borderColor = UIColor.systemRed.cgColor
+            txtExternalEmail.layer.borderWidth = 1
+            txtExternalEmail.layer.cornerRadius = 4
             showToast("Enter a valid email address")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                self?.txtExternalEmail.layer.borderWidth = 0
+            }
             txtExternalEmail.becomeFirstResponder()
             return
         }
         let email = emailInput
-        guard !externalEmails.contains(email) else { return }
+        // Android: case-insensitive duplicate check
+        guard !externalEmails.contains(where: { $0.caseInsensitiveCompare(email) == .orderedSame }) else {
+            txtExternalEmail.text = ""
+            return
+        }
         externalEmails.append(email)
         txtExternalEmail.text = ""
         addEmailChip(email)
     }
 
     @objc private func tappedExternalFile() {
+        currentQuestionFilePickerIndex = nil
         let picker: UIDocumentPickerViewController
         if #available(iOS 14.0, *) {
             picker = UIDocumentPickerViewController(forOpeningContentTypes: [.pdf, .image, .video, .spreadsheet, .presentation, .item], asCopy: true)
@@ -3976,6 +4245,40 @@ class CreateEventVC: UIViewController {
                 guard !self.vaultAttachmentIds.contains(file.id) else { continue }
                 self.vaultAttachmentIds.append(file.id)
                 self.addAttachmentRow(name: file.name, attachmentId: file.id, isVault: true, size: file.size)
+            }
+        }
+        present(vc, animated: true)
+    }
+
+    // Per-question external file picker
+    @objc private func tappedQuestionExternalFile(_ gesture: UITapGestureRecognizer) {
+        currentQuestionFilePickerIndex = gesture.view?.tag
+        let picker: UIDocumentPickerViewController
+        if #available(iOS 14.0, *) {
+            picker = UIDocumentPickerViewController(forOpeningContentTypes: [.pdf, .image, .video, .spreadsheet, .presentation, .item], asCopy: true)
+        } else {
+            picker = UIDocumentPickerViewController(documentTypes: ["public.content", "public.data", "public.image", "com.adobe.pdf"], in: .import)
+        }
+        picker.delegate = self
+        picker.allowsMultipleSelection = false
+        present(picker, animated: true)
+    }
+
+    // Per-question vault file picker
+    @objc private func tappedQuestionVaultFile(_ gesture: UITapGestureRecognizer) {
+        guard let qIndex = gesture.view?.tag, qIndex < voteQuestions.count else { return }
+        let vc = VaultPickerVC()
+        if case .create(_, let targetId, _, _, _) = mode {
+            vc.pathId = targetId
+        } else {
+            vc.pathId = eventPathId
+        }
+        vc.onFilesSelected = { [weak self] files in
+            guard let self = self else { return }
+            for file in files {
+                guard !self.voteQuestions[qIndex].vaultAttachments.contains(where: { $0.id == file.id }) else { continue }
+                self.voteQuestions[qIndex].vaultAttachments.append((id: file.id, name: file.name))
+                self.rebuildVoteQuestionsUI()
             }
         }
         present(vc, animated: true)
@@ -4072,37 +4375,162 @@ class CreateEventVC: UIViewController {
         let vc = AddUserBottomSheetVC()
         vc.preSelectedUserIds = assignedUsers.map { $0.id }
 
-        // Pass scope so the sheet calls GET /events/users?path_id=&track_id=&destination_id=
+        // Pass ONLY the relevant scope ID based on scope level (Android: targetId = when(level) {...})
+        // Passing all three causes 403 when path is not the event's actual scope level.
         if case .create(let targetType, let targetId, _, _, _) = mode {
             switch targetType {
             case "path":        vc.scopePathId = targetId
             case "track":       vc.scopeTrackId = targetId
             case "destination": vc.scopeDestinationId = targetId
-            default: break
+            default:            vc.scopePathId = targetId
             }
         } else {
-            vc.scopePathId = eventPathId
-            vc.scopeTrackId = eventTrackId
-            vc.scopeDestinationId = eventDestinationId
+            // Detail mode: use scope level from loaded detail (matches Android bindDetail logic)
+            let level = loadedDetail?.scope?.level ?? "path"
+            switch level {
+            case "destination": vc.scopeDestinationId = eventDestinationId
+            case "track":       vc.scopeTrackId = eventTrackId
+            default:            vc.scopePathId = eventPathId
+            }
         }
         vc.preAddedEmails = externalEmails
         vc.onUsersSelected = { [weak self] users, emails in
             guard let self = self else { return }
-            users.forEach { user in
-                guard let uid = user.userId else { return }
-                if !self.assignedUsers.contains(where: { $0.id == uid }) {
-                    self.assignedUsers.append((id: uid, name: user.name ?? ""))
-                    self.addUserAvatar(name: user.name ?? "?", userId: uid)
+            if case .detail(let eventId) = self.mode {
+                // Detail mode: sync additions/removals to server (Android: syncPeopleToServer)
+                self.syncPeopleToServer(eventId: eventId, newUsers: users, newEmails: emails)
+            } else {
+                // Create mode: local only
+                users.forEach { user in
+                    guard let uid = user.userId else { return }
+                    if !self.assignedUsers.contains(where: { $0.id == uid }) {
+                        self.assignedUsers.append((id: uid, name: user.name ?? ""))
+                        self.addUserAvatar(name: user.name ?? "?", userId: uid)
+                    }
                 }
-            }
-            emails.forEach { email in
-                if !self.externalEmails.contains(email) {
-                    self.externalEmails.append(email)
-                    self.addEmailChip(email)
+                emails.forEach { email in
+                    if !self.externalEmails.contains(where: { $0.caseInsensitiveCompare(email) == .orderedSame }) {
+                        self.externalEmails.append(email)
+                        self.addEmailChip(email)
+                    }
                 }
             }
         }
         present(vc, animated: true)
+    }
+
+    // MARK: - Sync People to Server (detail mode only — mirrors Android syncPeopleToServer)
+
+    private func syncPeopleToServer(eventId: Int, newUsers: [MemberUser], newEmails: [String]) {
+        let newUserIds = newUsers.compactMap { $0.userId }
+
+        // Diff: added users
+        let addedUsers = newUsers.filter { u in
+            guard let uid = u.userId else { return false }
+            return !assignedUsers.contains(where: { $0.id == uid })
+        }
+        // Diff: removed users
+        let removedUsers = assignedUsers.filter { cur in
+            !newUserIds.contains(cur.id)
+        }
+        // Diff: added emails
+        let addedEmails = newEmails.filter { e in
+            !externalEmails.contains(where: { $0.caseInsensitiveCompare(e) == .orderedSame })
+        }
+        // Diff: removed emails
+        let removedEmails = externalEmails.filter { cur in
+            !newEmails.contains(where: { $0.caseInsensitiveCompare(cur) == .orderedSame })
+        }
+
+        guard !addedUsers.isEmpty || !addedEmails.isEmpty || !removedUsers.isEmpty || !removedEmails.isEmpty else { return }
+
+        APIClient.sharedInstance.showIndicator()
+        let group = DispatchGroup()
+        var anyError: String?
+
+        // Add new users/emails
+        if !addedUsers.isEmpty || !addedEmails.isEmpty {
+            group.enter()
+            viewModel.addEventUsers(
+                eventId: eventId,
+                userIds: addedUsers.compactMap { $0.userId },
+                emails: addedEmails
+            ) { [weak self] ok, msg in
+                guard let self = self else { group.leave(); return }
+                if ok {
+                    addedUsers.forEach { u in
+                        guard let uid = u.userId else { return }
+                        self.assignedUsers.append((id: uid, name: u.name ?? ""))
+                        self.addUserAvatar(name: u.name ?? "?", userId: uid)
+                    }
+                    addedEmails.forEach { email in
+                        self.externalEmails.append(email)
+                        self.addEmailChip(email)
+                    }
+                } else { anyError = msg }
+                group.leave()
+            }
+        }
+
+        // Remove users one by one
+        for user in removedUsers {
+            group.enter()
+            viewModel.removeEventUser(eventId: eventId, userId: user.id) { [weak self] ok, msg in
+                guard let self = self else { group.leave(); return }
+                if ok {
+                    self.assignedUsers.removeAll { $0.id == user.id }
+                    self.removeUserAvatarFromGrid(userId: user.id)
+                } else { anyError = msg }
+                group.leave()
+            }
+        }
+
+        // Remove emails one by one
+        for email in removedEmails {
+            group.enter()
+            viewModel.removeExternalInvitee(eventId: eventId, email: email) { [weak self] ok, msg in
+                guard let self = self else { group.leave(); return }
+                if ok {
+                    self.externalEmails.removeAll { $0.caseInsensitiveCompare(email) == .orderedSame }
+                    self.removeEmailChipView(for: email)
+                } else { anyError = msg }
+                group.leave()
+            }
+        }
+
+        group.notify(queue: .main) { [weak self] in
+            APIClient.sharedInstance.hideIndicator()
+            if let err = anyError { self?.showToast(err) }
+        }
+    }
+
+    private func removeUserAvatarFromGrid(userId: Int) {
+        for row in usersGridStack.arrangedSubviews.compactMap({ $0 as? UIStackView }) {
+            for col in row.arrangedSubviews.compactMap({ $0 as? UIStackView }) {
+                // col has container + nameLbl; container has circle + badge
+                if let container = col.arrangedSubviews.first {
+                    let hasBadge = container.subviews.compactMap({ $0 as? UIButton })
+                        .contains(where: { $0.accessibilityIdentifier == "\(userId)" })
+                    if hasBadge {
+                        row.removeArrangedSubview(col); col.removeFromSuperview()
+                        if row.arrangedSubviews.count == 1 {
+                            usersGridStack.removeArrangedSubview(row); row.removeFromSuperview()
+                        }
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    private func removeEmailChipView(for email: String) {
+        for chip in emailChipsStack.arrangedSubviews {
+            if chip.subviews.compactMap({ $0 as? UIButton })
+                .contains(where: { $0.accessibilityIdentifier == email }) {
+                emailChipsStack.removeArrangedSubview(chip); chip.removeFromSuperview()
+                return
+            }
+        }
     }
 
     // MARK: - Vote Questions Actions
@@ -4311,36 +4739,45 @@ class CreateEventVC: UIViewController {
         lbl.textColor = UIColor(red: 0.118, green: 0.227, blue: 0.541, alpha: 1) // #1E3A8A
         lbl.translatesAutoresizingMaskIntoConstraints = false
 
-        // Android: bg_event_remove_circle (#D6443F oval), ic_close white, 20dp x 20dp, padding 4dp
-        // Use button itself as the red circle — no nested UIView to intercept touches
-        let xBtn = UIButton(type: .custom)
-        xBtn.backgroundColor = UIColor(red: 0.839, green: 0.267, blue: 0.247, alpha: 1) // #D6443F
-        xBtn.layer.cornerRadius = 10
-        xBtn.setImage(UIImage(named: "ic_close")?.withRenderingMode(.alwaysTemplate), for: .normal)
-        xBtn.tintColor = .white
-        xBtn.imageEdgeInsets = UIEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
-        xBtn.translatesAutoresizingMaskIntoConstraints = false
-        xBtn.widthAnchor.constraint(equalToConstant: 20).isActive = true
-        xBtn.heightAnchor.constraint(equalToConstant: 20).isActive = true
-
-        // Android padding: left 12, top/bottom 6, right 8
         chip.addSubview(envIcon)
         chip.addSubview(lbl)
-        chip.addSubview(xBtn)
-        NSLayoutConstraint.activate([
-            chip.heightAnchor.constraint(equalToConstant: 36),
-            envIcon.leadingAnchor.constraint(equalTo: chip.leadingAnchor, constant: 12),
-            envIcon.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
-            lbl.leadingAnchor.constraint(equalTo: envIcon.trailingAnchor, constant: 8),
-            lbl.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
-            lbl.trailingAnchor.constraint(lessThanOrEqualTo: xBtn.leadingAnchor, constant: -4),
-            xBtn.trailingAnchor.constraint(equalTo: chip.trailingAnchor, constant: -8),
-            xBtn.centerYAnchor.constraint(equalTo: chip.centerYAnchor)
-        ])
 
-        // Store email string as identifier — same as Android capturing email in closure
-        xBtn.accessibilityIdentifier = email
-        xBtn.addTarget(self, action: #selector(removeEmailChip(_:)), for: .touchUpInside)
+        // Android: remove button only shown when canEditEvent (line 894 in CreateEventActivity.kt)
+        if isFormEditable {
+            let xBtn = UIButton(type: .custom)
+            xBtn.backgroundColor = UIColor(red: 0.839, green: 0.267, blue: 0.247, alpha: 1) // #D6443F
+            xBtn.layer.cornerRadius = 10
+            xBtn.setImage(UIImage(named: "ic_close")?.withRenderingMode(.alwaysTemplate), for: .normal)
+            xBtn.tintColor = .white
+            xBtn.imageEdgeInsets = UIEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
+            xBtn.translatesAutoresizingMaskIntoConstraints = false
+            xBtn.widthAnchor.constraint(equalToConstant: 20).isActive = true
+            xBtn.heightAnchor.constraint(equalToConstant: 20).isActive = true
+            chip.addSubview(xBtn)
+            NSLayoutConstraint.activate([
+                chip.heightAnchor.constraint(equalToConstant: 36),
+                envIcon.leadingAnchor.constraint(equalTo: chip.leadingAnchor, constant: 12),
+                envIcon.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
+                lbl.leadingAnchor.constraint(equalTo: envIcon.trailingAnchor, constant: 8),
+                lbl.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
+                lbl.trailingAnchor.constraint(lessThanOrEqualTo: xBtn.leadingAnchor, constant: -4),
+                xBtn.trailingAnchor.constraint(equalTo: chip.trailingAnchor, constant: -8),
+                xBtn.centerYAnchor.constraint(equalTo: chip.centerYAnchor)
+            ])
+            xBtn.accessibilityIdentifier = email
+            xBtn.addTarget(self, action: #selector(removeEmailChip(_:)), for: .touchUpInside)
+        } else {
+            // View-only: no remove button, label can extend to right edge
+            NSLayoutConstraint.activate([
+                chip.heightAnchor.constraint(equalToConstant: 36),
+                envIcon.leadingAnchor.constraint(equalTo: chip.leadingAnchor, constant: 12),
+                envIcon.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
+                lbl.leadingAnchor.constraint(equalTo: envIcon.trailingAnchor, constant: 8),
+                lbl.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
+                lbl.trailingAnchor.constraint(equalTo: chip.trailingAnchor, constant: -12)
+            ])
+        }
+
         emailChipsStack.addArrangedSubview(chip)
     }
 
@@ -4395,23 +4832,25 @@ class CreateEventVC: UIViewController {
             initLbl.centerYAnchor.constraint(equalTo: circle.centerYAnchor)
         ])
 
-        // Red delete badge at top-right
-        let badge = UIButton(type: .custom)
-        badge.backgroundColor = UIColor(red: 0.898, green: 0.224, blue: 0.208, alpha: 1) // #E53935
-        badge.layer.cornerRadius = 10
-        let xConf = UIImage.SymbolConfiguration(pointSize: 8, weight: .bold)
-        badge.setImage(UIImage(systemName: "xmark", withConfiguration: xConf), for: .normal)
-        badge.tintColor = .white
-        badge.accessibilityIdentifier = "\(userId)"
-        badge.addTarget(self, action: #selector(removeUserBadgeTapped(_:)), for: .touchUpInside)
-        badge.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(badge)
-        NSLayoutConstraint.activate([
-            badge.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            badge.topAnchor.constraint(equalTo: container.topAnchor),
-            badge.widthAnchor.constraint(equalToConstant: 20),
-            badge.heightAnchor.constraint(equalToConstant: 20)
-        ])
+        // Red delete badge at top-right — only shown when form is editable (Android: removable = canEditEvent)
+        if isFormEditable {
+            let badge = UIButton(type: .custom)
+            badge.backgroundColor = UIColor(red: 0.898, green: 0.224, blue: 0.208, alpha: 1) // #E53935
+            badge.layer.cornerRadius = 10
+            let xConf = UIImage.SymbolConfiguration(pointSize: 8, weight: .bold)
+            badge.setImage(UIImage(systemName: "xmark", withConfiguration: xConf), for: .normal)
+            badge.tintColor = .white
+            badge.accessibilityIdentifier = "\(userId)"
+            badge.addTarget(self, action: #selector(removeUserBadgeTapped(_:)), for: .touchUpInside)
+            badge.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(badge)
+            NSLayoutConstraint.activate([
+                badge.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                badge.topAnchor.constraint(equalTo: container.topAnchor),
+                badge.widthAnchor.constraint(equalToConstant: 20),
+                badge.heightAnchor.constraint(equalToConstant: 20)
+            ])
+        }
 
         let nameLbl = UILabel()
         nameLbl.text = name
@@ -4446,16 +4885,32 @@ class CreateEventVC: UIViewController {
 
     @objc private func removeUserBadgeTapped(_ sender: UIButton) {
         guard let idStr = sender.accessibilityIdentifier, let userId = Int(idStr) else { return }
-        assignedUsers.removeAll { $0.id == userId }
-        if let container = sender.superview,
-           let col = container.superview as? UIStackView,
-           let row = col.superview as? UIStackView {
-            row.removeArrangedSubview(col)
-            col.removeFromSuperview()
-            // Remove row if only trailing spacer remains (non-first rows)
-            if row.arrangedSubviews.count == 1 {
-                usersGridStack.removeArrangedSubview(row)
-                row.removeFromSuperview()
+
+        if case .detail(let eventId) = mode {
+            // Detail mode: call DELETE API first, then update UI on success (Android pattern)
+            APIClient.sharedInstance.showIndicator()
+            viewModel.removeEventUser(eventId: eventId, userId: userId) { [weak self] ok, msg in
+                APIClient.sharedInstance.hideIndicator()
+                guard let self = self else { return }
+                if ok {
+                    self.assignedUsers.removeAll { $0.id == userId }
+                    self.removeUserAvatarFromGrid(userId: userId)
+                } else {
+                    self.showToast(msg ?? "Failed to remove user")
+                }
+            }
+        } else {
+            // Create mode: local only
+            assignedUsers.removeAll { $0.id == userId }
+            if let container = sender.superview,
+               let col = container.superview as? UIStackView,
+               let row = col.superview as? UIStackView {
+                row.removeArrangedSubview(col)
+                col.removeFromSuperview()
+                if row.arrangedSubviews.count == 1 {
+                    usersGridStack.removeArrangedSubview(row)
+                    row.removeFromSuperview()
+                }
             }
         }
     }
@@ -4533,9 +4988,20 @@ extension CreateEventVC: UIDocumentPickerDelegate {
         let fileName = url.lastPathComponent
         let fileSize = data.count
         let tag = nextLocalFileTag; nextLocalFileTag += 1
-        let file = MultipartFile(key: "external_attachments[]", fileName: fileName, data: data, mimeType: url.mimeType)
-        selectedExternalFiles.append((tag: tag, file: file))
-        DispatchQueue.main.async { self.addLocalFileRow(name: fileName, tag: tag, size: fileSize) }
+
+        if let qIndex = currentQuestionFilePickerIndex, qIndex < voteQuestions.count {
+            // Route to the question's local file list
+            currentQuestionFilePickerIndex = nil
+            let file = MultipartFile(key: "questions[\(qIndex)][external_attachments][]", fileName: fileName, data: data, mimeType: url.mimeType)
+            voteQuestions[qIndex].localExternalFiles.append((tag: tag, file: file))
+            DispatchQueue.main.async { self.rebuildVoteQuestionsUI() }
+        } else {
+            // Event-level attachment
+            currentQuestionFilePickerIndex = nil
+            let file = MultipartFile(key: "external_attachments[]", fileName: fileName, data: data, mimeType: url.mimeType)
+            selectedExternalFiles.append((tag: tag, file: file))
+            DispatchQueue.main.async { self.addLocalFileRow(name: fileName, tag: tag, size: fileSize) }
+        }
     }
 }
 
@@ -4604,4 +5070,13 @@ private extension Array {
     subscript(safe index: Int) -> Element? {
         indices.contains(index) ? self[index] : nil
     }
+}
+
+// MARK: - ClosureAction (bridges Swift closures to @objc UIControl target-action)
+
+private final class ClosureAction: NSObject {
+    static var key = "ClosureActionKey"
+    private let action: () -> Void
+    init(action: @escaping () -> Void) { self.action = action }
+    @objc func invoke() { action() }
 }
